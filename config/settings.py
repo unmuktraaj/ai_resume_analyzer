@@ -142,3 +142,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 #----------------------------
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+#----------------------------
+LOGIN_URL = 'analyzer:login'
+LOGIN_REDIRECT_URL = 'analyzer:upload'
+LOGOUT_REDIRECT_URL = 'analyzer:login'

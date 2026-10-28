@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Register{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Create an account</h1>
+    <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class="field">
+            {{ field.label_tag }}
+            {{ field.errors }}
+            {{ field }}
+            {% if field.help_text %}<small class="muted">{{ field.help_text|safe }}</small>{% endif %}
+        </div>
+        {% endfor %}
+        <button class="btn" type="submit">Register</button>
+    </form>
+    <p class="muted">Already registered? <a href="{% url 'analyzer:login' %}">Log in</a></p>
+</div>
+{% endblock %}
