@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Resume{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Upload your resume</h1>
+    <p class="muted">PDF or DOCX, up to 5 MB.</p>
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.file.errors }}
+        {{ form.file }}
+        <p><button class="btn" type="submit">Upload</button></p>
+    </form>
+</div>
+{% endblock %}

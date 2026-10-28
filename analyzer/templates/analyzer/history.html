@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}History{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Analysis history</h1>
+    {% if analyses %}
+    <table class="list">
+        <thead>
+            <tr><th>Resume</th><th>Job</th><th>Score</th><th>Date</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for a in analyses %}
+            <tr>
+                <td>{{ a.resume.file.name|cut:"resumes/" }}</td>
+                <td>{{ a.job }}</td>
+                <td><strong>{{ a.score|floatformat:0 }}%</strong></td>
+                <td class="muted">{{ a.created_at|date:"d M Y, H:i" }}</td>
+                <td><a href="{% url 'analyzer:analysis' a.pk %}">View</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p class="muted">No analyses yet. Upload a resume and match it with a job to get started.</p>
+    {% endif %}
+    <p><a class="btn" href="{% url 'analyzer:upload' %}">Upload a resume</a></p>
+</div>
+{% endblock %}

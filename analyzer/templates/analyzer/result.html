@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Result{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Resume analysis</h1>
+    <p class="muted">{{ resume.file.name }} &middot; {{ resume.get_status_display }}</p>
+
+    {% if resume.status == "processed" %}
+        <h2>Skills found ({{ resume.skills|length }})</h2>
+        {% for skill in resume.skills %}
+            <span class="chip">{{ skill }}</span>
+        {% empty %}
+            <p class="muted">No known skills were detected in this resume.</p>
+        {% endfor %}
+
+        <h2>Extracted text</h2>
+        <pre style="white-space: pre-wrap;">{{ resume.extracted_text }}</pre>
+    {% else %}
+        <p>This file could not be processed.</p>
+    {% endif %}
+
+    {% if resume.status == "processed" %}
+        <a class="btn" href="{% url 'analyzer:match' resume.pk %}">Match with a job</a>
+    {% endif %}
+    <a class="btn btn-outline" href="{% url 'analyzer:upload' %}">Upload another</a>
+{% endblock %}

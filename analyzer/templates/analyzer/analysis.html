@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Match result{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Match result</h1>
+    <p class="muted">{{ analysis.resume.file.name }} vs {{ analysis.job }}</p>
+
+    <div class="score-row">
+        <div class="gauge">
+            <canvas id="scoreChart"></canvas>
+            <span class="gauge-label">{{ analysis.score|floatformat:0 }}%</span>
+        </div>
+        <div class="stats">
+            <div><strong>{{ analysis.skill_score|floatformat:0 }}%</strong><span class="muted">Skill match</span></div>
+            <div><strong>{{ analysis.similarity_score|floatformat:0 }}%</strong><span class="muted">Text similarity</span></div>
+        </div>
+    </div>
+    {{ analysis.score|json_script:"score-data" }}
+
+    {% if not analysis.job.skills %}
+        <p class="muted">No known skills were found in this job description, so the score uses text similarity only.</p>
+    {% endif %}
+
+    <h2>Matched skills ({{ analysis.matched_skills|length }})</h2>
+    {% for skill in analysis.matched_skills %}
+        <span class="chip matched">{{ skill }}</span>
+    {% empty %}
+        <p class="muted">No matching skills.</p>
+    {% endfor %}
+
+    <h2>Missing skills ({{ analysis.missing_skills|length }})</h2>
+    {% for skill in analysis.missing_skills %}
+        <span class="chip missing">{{ skill }}</span>
+    {% empty %}
+        <p class="muted">Nothing missing. Your resume covers every skill in this job.</p>
+    {% endfor %}
+
+    <p style="margin-top: 24px;">
+        <a class="btn" href="{% url 'analyzer:match' analysis.resume.pk %}">Try another job</a>
+        <a class="btn btn-outline" href="{% url 'analyzer:history' %}">History</a>
+    </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    const score = JSON.parse(document.getElementById('score-data').textContent);
+    const color = score >= 70 ? '#16a34a' : score >= 40 ? '#f59e0b' : '#dc2626';
+    new Chart(document.getElementById('scoreChart'), {
+        type: 'doughnut',
+        data: { datasets: [{ data: [score, 100 - score], backgroundColor: [color, '#e2e8f0'], borderWidth: 0 }] },
+        options: { cutout: '75%', plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+    });
+</script>
+{% endblock %}

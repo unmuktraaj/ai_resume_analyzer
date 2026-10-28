@@ -1,10 +1,67 @@
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+
 class Resume(models.Model):
-    file = models.FileField(upload_to='resumes/')
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        PROCESSED = 'processed', 'Processed'
+        FAILED = 'failed', 'Failed'
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='resumes',
+    )
+    file = models.FileField(upload_to='resumes/%Y/%m/')
     extracted_text = models.TextField(blank=True)
+    skills = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    error_message = models.CharField(max_length=255, blank=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-uploaded_at']
 
     def __str__(self):
         return self.file.name
+
+
+class JobDescription(models.Model):
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='job_descriptions',
+    )
+    title = models.CharField(max_length=200, blank=True)
+    text = models.TextField()
+    skills = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title or f"Job #{self.pk}"
+
+
+class Analysis(models.Model):
+    resume = models.ForeignKey(Resume, on_delete=models.CASCADE, related_name='analyses')
+    job = models.ForeignKey(JobDescription, on_delete=models.CASCADE, related_name='analyses')
+    score = models.FloatField()
+    skill_score = models.FloatField()
+    similarity_score = models.FloatField()
+    matched_skills = models.JSONField(default=list, blank=True)
+    missing_skills = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name_plural = 'analyses'
+
+    def __str__(self):
+        return f"{self.resume} vs {self.job} ({self.score}%)"
