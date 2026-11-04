@@ -17,7 +17,14 @@
                 <td>{{ a.job }}</td>
                 <td><strong>{{ a.score|floatformat:0 }}%</strong></td>
                 <td class="muted">{{ a.created_at|date:"d M Y, H:i" }}</td>
-                <td><a href="{% url 'analyzer:analysis' a.pk %}">View</a></td>
+                <td>
+                    <a class="btn btn-sm" href="{% url 'analyzer:analysis' a.pk %}">View</a>
+                    <form class="inline-form" method="post" action="{% url 'analyzer:delete_analysis' a.pk %}"
+                          onsubmit="return confirm('Delete this analysis?');">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+                    </form>
+                </td>
             </tr>
         {% endfor %}
         </tbody>

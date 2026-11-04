@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="stat-grid">
+    <div class="stat-box"><strong>{{ resumes|length }}</strong><span class="muted">Resumes</span></div>
+    <div class="stat-box"><strong>{{ stats.total }}</strong><span class="muted">Analyses</span></div>
+    <div class="stat-box"><strong>{{ stats.average|default_if_none:0|floatformat:0 }}%</strong><span class="muted">Average score</span></div>
+    <div class="stat-box"><strong>{{ stats.best|default_if_none:0|floatformat:0 }}%</strong><span class="muted">Best score</span></div>
+</div>
+
+<div class="card">
+    <h1>Your resumes</h1>
+    {% if resumes %}
+    <table class="list">
+        <thead>
+            <tr><th>File</th><th>Status</th><th>Skills</th><th>Analyses</th><th>Uploaded</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for r in resumes %}
+            <tr>
+                <td>{{ r.file.name|cut:"resumes/" }}</td>
+                <td>{{ r.get_status_display }}</td>
+                <td>{{ r.skills|length }}</td>
+                <td>{{ r.analysis_count }}</td>
+                <td class="muted">{{ r.uploaded_at|date:"d M Y" }}</td>
+                <td>
+                    <a class="btn btn-sm" href="{% url 'analyzer:result' r.pk %}">View</a>
+                    {% if r.status == "processed" %}
+                        <a class="btn btn-sm" href="{% url 'analyzer:match' r.pk %}">Match</a>
+                    {% endif %}
+                    <form class="inline-form" method="post" action="{% url 'analyzer:delete_resume' r.pk %}"
+                          onsubmit="return confirm('Delete this resume and all its analyses?');">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p class="muted">You have not uploaded any resumes yet.</p>
+    {% endif %}
+    <p><a class="btn" href="{% url 'analyzer:upload' %}">Upload a resume</a></p>
+</div>
+
+{% if recent %}
+<div class="card" style="margin-top: 24px;">
+    <h2 style="margin-top:0;">Recent analyses</h2>
+    <table class="list">
+        <thead><tr><th>Job</th><th>Score</th><th>Date</th><th></th></tr></thead>
+        <tbody>
+        {% for a in recent %}
+            <tr>
+                <td>{{ a.job }}</td>
+                <td><strong>{{ a.score|floatformat:0 }}%</strong></td>
+                <td class="muted">{{ a.created_at|date:"d M Y, H:i" }}</td>
+                <td><a href="{% url 'analyzer:analysis' a.pk %}">View</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

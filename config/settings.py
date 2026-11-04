@@ -145,5 +145,5 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 #----------------------------
 LOGIN_URL = 'analyzer:login'
-LOGIN_REDIRECT_URL = 'analyzer:upload'
+LOGIN_REDIRECT_URL = 'analyzer:dashboard'
 LOGOUT_REDIRECT_URL = 'analyzer:login'
