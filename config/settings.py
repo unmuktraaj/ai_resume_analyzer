@@ -133,6 +133,17 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+# Static files (needed when DEBUG=False)
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+SECRET_KEY = os.getenv('SECRET_KEY')
+
+# Security settings, applied only in production
+if not DEBUG:
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True') == 'True'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 3600
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -147,3 +158,4 @@ MEDIA_ROOT = BASE_DIR / 'media'
 LOGIN_URL = 'analyzer:login'
 LOGIN_REDIRECT_URL = 'analyzer:dashboard'
 LOGOUT_REDIRECT_URL = 'analyzer:login'
+
