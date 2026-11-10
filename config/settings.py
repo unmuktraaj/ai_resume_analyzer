@@ -159,3 +159,7 @@ LOGIN_URL = 'analyzer:login'
 LOGIN_REDIRECT_URL = 'analyzer:dashboard'
 LOGOUT_REDIRECT_URL = 'analyzer:login'
 
+#----GeminiAi-------
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', '')
+AI_TIMEOUT_SECONDS = int(os.getenv('AI_TIMEOUT_SECONDS', '30'))
