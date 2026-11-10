@@ -38,3 +38,18 @@ class JobDescriptionForm(forms.ModelForm):
                 f"Please paste a longer job description (at least {MIN_JOB_TEXT_LENGTH} characters)."
             )
         return text
+
+class TailorForm(forms.Form):
+    skills = forms.MultipleChoiceField(
+        widget=forms.CheckboxSelectMultiple,
+        label="Skills you genuinely have",
+        error_messages={'required': "Tick at least one skill."},
+    )
+    confirm = forms.BooleanField(
+        label="I confirm I really have every skill I ticked.",
+        error_messages={'required': "Please confirm before continuing."},
+    )
+
+    def __init__(self, *args, options=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['skills'].choices = [(s, s) for s in options]

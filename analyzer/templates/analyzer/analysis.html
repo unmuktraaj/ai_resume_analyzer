@@ -36,6 +36,60 @@
     {% empty %}
         <p class="muted">Nothing missing. Your resume covers every skill in this job.</p>
     {% endfor %}
+    
+
+    {% comment %} AI Gemini field {% endcomment %}
+    <h2>AI feedback</h2>
+    {% if analysis.ai_feedback %}
+        <p>{{ analysis.ai_feedback.summary }}</p>
+
+        <h3>Strengths</h3>
+        <ul>{% for item in analysis.ai_feedback.strengths %}<li>{{ item }}</li>{% endfor %}</ul>
+
+        <h3>Gaps</h3>
+        <ul>{% for item in analysis.ai_feedback.gaps %}<li>{{ item }}</li>{% endfor %}</ul>
+
+        <h3>Suggestions</h3>
+        <ul>
+            {% for s in analysis.ai_feedback.suggestions %}
+                <li><strong>{{ s.section }}:</strong> {{ s.advice }}</li>
+            {% endfor %}
+        </ul>
+
+        {% if analysis.ai_feedback.extra_job_skills %}
+            <h3>Other skills this job asks for</h3>
+            {% for skill in analysis.ai_feedback.extra_job_skills %}
+                <span class="chip">{{ skill }}</span>
+            {% endfor %}
+        {% endif %}
+    {% else %}
+        <p class="muted">Get a written review of how this resume fits the job.</p>
+    {% endif %}
+
+    <form method="post" action="{% url 'analyzer:analysis_ai' analysis.pk %}" id="aiForm">
+        {% csrf_token %}
+        <button class="btn" type="submit" id="aiBtn">
+            {% if analysis.ai_feedback %}Regenerate AI feedback{% else %}Get AI feedback{% endif %}
+        </button>
+        <span class="muted" id="aiNote" hidden>Analyzing... this can take up to a minute.</span>
+    </form>
+    <script>
+        document.getElementById('aiForm').addEventListener('submit', function () {
+            document.getElementById('aiBtn').disabled = true;
+            document.getElementById('aiNote').hidden = false;
+        });
+    </script>
+    
+    <h2>Tailor your resume</h2>
+    <p class="muted">Add the missing skills you genuinely have to a copy of your resume. Works with DOCX resumes and keeps your formatting.</p>
+    <a class="btn" href="{% url 'analyzer:tailor' analysis.pk %}">Tailor my resume</a>
+    {% for t in analysis.tailored_resumes.all %}
+        <p>
+            <a href="{% url 'analyzer:tailored_download' t.pk %}">Download</a>
+            <span class="muted">&middot; added {{ t.added_skills|join:", " }} &middot; {{ t.created_at|date:"d M Y, H:i" }}</span>
+        </p>
+    {% endfor %}
+
 
     <p style="margin-top: 24px;">
         <a class="btn" href="{% url 'analyzer:match' analysis.resume.pk %}">Try another job</a>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Tailor resume{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Tailor your resume</h1>
+    <p class="muted">Your original file is not changed. We make a copy and add the skills you tick to its Skills section. Fonts and layout stay as they are.</p>
+    <p><strong>Only tick skills you genuinely have.</strong> A skill you cannot talk about in an interview can cost you the job.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.skills.errors }}
+        {% for checkbox in form.skills %}
+            <div class="field"><label>{{ checkbox.tag }} {{ checkbox.choice_label }}</label></div>
+        {% endfor %}
+        {{ form.confirm.errors }}
+        <div class="field"><label>{{ form.confirm }} {{ form.confirm.label }}</label></div>
+        <button class="btn" type="submit">Create tailored resume</button>
+        <a class="btn btn-outline" href="{% url 'analyzer:analysis' analysis.pk %}">Back</a>
+    </form>
+</div>
+{% endblock %}

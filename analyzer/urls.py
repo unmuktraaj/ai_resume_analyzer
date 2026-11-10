@@ -13,8 +13,11 @@ urlpatterns = [
     path('resume/<int:pk>/delete/', views.delete_resume, name='delete_resume'),
     path('analysis/<int:pk>/', views.analysis_detail, name='analysis'),
     path('analysis/<int:pk>/delete/', views.delete_analysis, name='delete_analysis'),
+    path('analysis/<int:pk>/ai/', views.analysis_ai, name='analysis_ai'),
     path('history/', views.history, name='history'),
     path('register/', views.register, name='register'),
     path('login/', auth_views.LoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
+    path('analysis/<int:pk>/tailor/', views.tailor, name='tailor'),
+    path('tailored/<int:pk>/download/', views.tailored_download, name='tailored_download'),
 ]

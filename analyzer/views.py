@@ -1,14 +1,24 @@
+from pathlib import Path
+from uuid import uuid4
+
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+
+from django.conf import settings
+from django.http import FileResponse
+
+from .services.ai_analysis import get_ai_feedback
+from .services.ai_client import AIError
 from django.db import transaction
 from django.db.models import Avg, Count, Max
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .auth_forms import RegisterForm
-from .forms import JobDescriptionForm, ResumeUploadForm
-from .models import Analysis, JobDescription, Resume
+from .forms import JobDescriptionForm, ResumeUploadForm, TailorForm
+from .models import Analysis, JobDescription, Resume, TailoredResume
+from .services.docx_tailor import TailorError, clean_skills, tailor_docx
 from .services.matcher import run_analysis
 from .services.resume_processor import process_resume
 from .services.skill_extractor import extract_skills
@@ -111,6 +121,8 @@ def history(request):
 def delete_resume(request, pk):
     resume = get_object_or_404(Resume, pk=pk, owner=request.user)
     job_ids = list(resume.analyses.values_list('job_id', flat=True))
+    for tailored in TailoredResume.objects.filter(analysis__resume=resume):
+        tailored.file.delete(save=False)
     with transaction.atomic():
         resume.file.delete(save=False)
         resume.delete()  # also deletes its analyses
@@ -124,9 +136,84 @@ def delete_resume(request, pk):
 def delete_analysis(request, pk):
     analysis = get_object_or_404(Analysis, pk=pk, resume__owner=request.user)
     job = analysis.job
+    for tailored in analysis.tailored_resumes.all():
+        tailored.file.delete(save=False)
     with transaction.atomic():
         analysis.delete()
         if not job.analyses.exists():
             job.delete()
     messages.success(request, "Analysis deleted.")
     return redirect('analyzer:history')
+
+
+@login_required
+@require_POST
+def analysis_ai(request, pk):
+    analysis = get_object_or_404(
+        Analysis.objects.select_related('resume', 'job'),
+        pk=pk,
+        resume__owner=request.user,
+    )
+    try:
+        analysis.ai_feedback = get_ai_feedback(analysis)
+        analysis.save(update_fields=['ai_feedback'])
+    except AIError as exc:
+        messages.error(request, str(exc))
+    return redirect('analyzer:analysis', pk=analysis.pk)
+
+def _tailor_options(analysis):
+    extras = (analysis.ai_feedback or {}).get('extra_job_skills', [])
+    candidates = clean_skills(list(analysis.missing_skills) + list(extras))
+    have = {s.lower() for s in analysis.matched_skills}
+    return [s for s in candidates if s.lower() not in have]
+
+
+@login_required
+def tailor(request, pk):
+    analysis = get_object_or_404(
+        Analysis.objects.select_related('resume', 'job'),
+        pk=pk,
+        resume__owner=request.user,
+    )
+    resume = analysis.resume
+    if not resume.file.name.lower().endswith('.docx'):
+        messages.error(
+            request,
+            "Tailoring edits your original file, which only works for DOCX resumes. "
+            "Upload a DOCX version of your resume to use it.",
+        )
+        return redirect('analyzer:analysis', pk=analysis.pk)
+
+    options = _tailor_options(analysis)
+    if not options:
+        messages.info(request, "There are no missing skills to add for this job.")
+        return redirect('analyzer:analysis', pk=analysis.pk)
+
+    if request.method == 'POST':
+        form = TailorForm(request.POST, options=options)
+        if form.is_valid():
+            output = Path(settings.MEDIA_ROOT) / 'tailored' / f'{uuid4().hex}.docx'
+            try:
+                added = tailor_docx(resume.file.path, output, form.cleaned_data['skills'])
+            except TailorError as exc:
+                messages.error(request, str(exc))
+            else:
+                tailored = TailoredResume(analysis=analysis, added_skills=added)
+                tailored.file.name = f'tailored/{output.name}'
+                tailored.save()
+                messages.success(request, "Your tailored resume is ready to download.")
+                return redirect('analyzer:analysis', pk=analysis.pk)
+    else:
+        form = TailorForm(options=options)
+    return render(request, 'analyzer/tailor.html', {'form': form, 'analysis': analysis})
+
+
+@login_required
+def tailored_download(request, pk):
+    tailored = get_object_or_404(
+        TailoredResume.objects.select_related('analysis__resume'),
+        pk=pk,
+        analysis__resume__owner=request.user,
+    )
+    name = f"tailored_{Path(tailored.analysis.resume.file.name).name}"
+    return FileResponse(tailored.file.open('rb'), as_attachment=True, filename=name)

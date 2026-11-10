@@ -57,6 +57,7 @@ class Analysis(models.Model):
     similarity_score = models.FloatField()
     matched_skills = models.JSONField(default=list, blank=True)
     missing_skills = models.JSONField(default=list, blank=True)
+    ai_feedback = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -65,3 +66,15 @@ class Analysis(models.Model):
 
     def __str__(self):
         return f"{self.resume} vs {self.job} ({self.score}%)"
+
+class TailoredResume(models.Model):
+    analysis = models.ForeignKey(Analysis, on_delete=models.CASCADE, related_name='tailored_resumes')
+    file = models.FileField(upload_to='tailored/')
+    added_skills = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Tailored resume for analysis #{self.analysis_id}"
