@@ -1,7 +1,12 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 from pathlib import Path
 from uuid import uuid4
 from io import BytesIO
 from django.core.files.base import ContentFile
+
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -59,18 +64,33 @@ def dashboard(request):
 def upload_resume(request):
     if request.method == 'POST':
         form = ResumeUploadForm(request.POST, request.FILES)
+
         if form.is_valid():
             resume = form.save(commit=False)
             resume.owner = request.user
-            resume.save()
-            process_resume(resume)
+
+            try:
+                logger.info("Starting resume upload for user %s", request.user.id)
+
+                resume.save()
+                logger.info("Resume saved successfully. ID: %s", resume.pk)
+
+                process_resume(resume)
+                logger.info("Resume processing completed. ID: %s", resume.pk)
+
+            except Exception:
+                logger.exception("RESUME UPLOAD FAILED")
+                raise
+
             if resume.status == Resume.Status.FAILED:
                 messages.error(request, resume.error_message)
+
             return redirect('analyzer:result', pk=resume.pk)
+
     else:
         form = ResumeUploadForm()
-    return render(request, 'analyzer/upload.html', {'form': form})
 
+    return render(request, 'analyzer/upload.html', {'form': form})
 
 @login_required
 def result(request, pk):
