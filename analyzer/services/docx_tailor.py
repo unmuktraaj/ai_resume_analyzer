@@ -199,36 +199,55 @@ def plan_placement(line_texts: dict[int, str], skills: list[str]) -> dict[int, l
     return placed
 
 
-def tailor_docx(source_path, output_path, skills, use_ai: bool = True) -> list[str]:
-    """Copy the user's DOCX, adding only the given skills. Returns the skills added."""
-    source = Path(source_path)
-    if source.suffix.lower() != ".docx":
+def tailor_docx(source_file, output_file, skills, use_ai: bool = True) -> list[str]:
+    """Edit a DOCX file object and write the result to another file object."""
+
+    filename = getattr(source_file, "name", "")
+
+    if Path(filename).suffix.lower() != ".docx":
         raise TailorError("Only DOCX resumes can be edited in place.")
+
     skills = clean_skills(skills)
+
     if not skills:
         raise TailorError("No skills to add.")
+
     try:
-        document = docx.Document(str(source))
+        if hasattr(source_file, 'read'):
+            source_file.seek(0)
+            document = docx.Document(source_file)
+        else:
+            document = docx.Document(str(source_file))
+
     except Exception as exc:
         raise TailorError("The resume file could not be opened.") from exc
-
     paragraphs = document.paragraphs
     full_text = "\n".join(p.text for p in paragraphs)
+
     skills = [s for s in skills if not _mentioned(s, full_text)]
+
     if not skills:
         raise TailorError("Your resume already lists these skills.")
 
     lines = find_skill_lines(paragraphs)
+
     if lines:
         line_texts = {i: paragraphs[i].text for i in lines}
+
         placement = (
-            plan_placement(line_texts, skills) if use_ai else {lines[-1]: list(skills)}
+            plan_placement(line_texts, skills)
+            if use_ai else {lines[-1]: list(skills)}
         )
+
         for index, group in placement.items():
             _append_to_paragraph(paragraphs[index], group)
+
     else:
         _insert_new_section(document, skills)
 
-    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    document.save(str(output_path))
+    try:
+        document.save(output_file)
+    except Exception as exc:
+        raise TailorError("The tailored resume could not be saved.") from exc
+
     return skills

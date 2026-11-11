@@ -6,7 +6,8 @@ from .skill_extractor import extract_skills
 def process_resume(resume):
     """Extract text and skills from a resume's file and record the outcome."""
     try:
-        text = extract_text(resume.file.path)
+        with resume.file.open('rb') as file:
+            text = extract_text(file)
     except ExtractionError as exc:
         resume.status = resume.Status.FAILED
         resume.error_message = str(exc)

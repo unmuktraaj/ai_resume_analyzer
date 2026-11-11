@@ -1,5 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
+from io import BytesIO
+from django.core.files.base import ContentFile
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -175,7 +177,9 @@ def tailor(request, pk):
         pk=pk,
         resume__owner=request.user,
     )
+
     resume = analysis.resume
+
     if not resume.file.name.lower().endswith('.docx'):
         messages.error(
             request,
@@ -185,28 +189,60 @@ def tailor(request, pk):
         return redirect('analyzer:analysis', pk=analysis.pk)
 
     options = _tailor_options(analysis)
+
     if not options:
         messages.info(request, "There are no missing skills to add for this job.")
         return redirect('analyzer:analysis', pk=analysis.pk)
 
     if request.method == 'POST':
         form = TailorForm(request.POST, options=options)
+
         if form.is_valid():
-            output = Path(settings.MEDIA_ROOT) / 'tailored' / f'{uuid4().hex}.docx'
+            output = BytesIO()
+
             try:
-                added = tailor_docx(resume.file.path, output, form.cleaned_data['skills'])
+                with resume.file.open('rb') as source_file:
+                    added = tailor_docx(
+                        source_file,
+                        output,
+                        form.cleaned_data['skills'],
+                    )
+
+                tailored = TailoredResume(
+                    analysis=analysis,
+                    added_skills=added,
+                )
+
+                filename = f"{uuid4().hex}.docx"
+
+                tailored.file.save(
+                    filename,
+                    ContentFile(output.getvalue()),
+                    save=True,
+                )
+
             except TailorError as exc:
                 messages.error(request, str(exc))
+            except Exception:
+                messages.error(
+                    request,
+                    "Something went wrong while creating your tailored resume.",
+                )
             else:
-                tailored = TailoredResume(analysis=analysis, added_skills=added)
-                tailored.file.name = f'tailored/{output.name}'
-                tailored.save()
-                messages.success(request, "Your tailored resume is ready to download.")
+                messages.success(
+                    request,
+                    "Your tailored resume is ready to download.",
+                )
                 return redirect('analyzer:analysis', pk=analysis.pk)
+
     else:
         form = TailorForm(options=options)
-    return render(request, 'analyzer/tailor.html', {'form': form, 'analysis': analysis})
 
+    return render(
+        request,
+        'analyzer/tailor.html',
+        {'form': form, 'analysis': analysis},
+    )
 
 @login_required
 def tailored_download(request, pk):
