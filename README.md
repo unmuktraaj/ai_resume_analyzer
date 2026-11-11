@@ -2,6 +2,14 @@
 
 A Django web app that analyzes a resume against a job description. Users upload a PDF or DOCX resume, paste a job posting, and get a match score, the skills they have, and the skills they are missing.
 
+## 🚀 Live Demo
+
+**Try the application:** https://ai-resume-analyzer-mzv1.onrender.com
+
+Experience AI-powered resume analysis, job matching, skill gap detection, and AI-generated feedback.
+
+> Note: The application is hosted on a free tier. The server may take a little longer to respond after periods of inactivity.
+
 ## Features
 
 - User registration, login and logout
