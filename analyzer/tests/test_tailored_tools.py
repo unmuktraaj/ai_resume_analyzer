@@ -2,6 +2,7 @@ import io
 import os
 import tempfile
 from pathlib import Path
+from analyzer.views import DOCX_MIME, _download_name
 
 import docx
 from django.contrib.auth.models import User
@@ -89,6 +90,26 @@ class PreviewRenderTests(SimpleTestCase):
 
 
 class TailoredToolsTests(TestCase):
+
+    def test_download_is_named_after_the_tailored_file_not_the_original_pdf(self):
+        pdf = Resume(owner=self.alice, status=Resume.Status.PROCESSED)
+        pdf.file.save("MyResume.pdf", ContentFile(b"x"), save=False)
+        pdf.save()
+        analysis = Analysis.objects.create(
+            resume=pdf, job=self.analysis.job, score=1, skill_score=1,
+            similarity_score=1, matched_skills=[], missing_skills=["Docker"],
+        )
+        tailored = TailoredResume(analysis=analysis, added_skills=["Docker"])
+        tailored.file.save("tailored_MyResume.docx", ContentFile(b"x"), save=True)
+        self.client.login(username='alice', password='pass12345')
+        response = self.client.get(self.url('tailored_download', tailored))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(".docx", response["Content-Disposition"])
+        self.assertNotIn(".pdf", response["Content-Disposition"])
+        self.assertEqual(response["Content-Type"], DOCX_MIME)
+        b"".join(response.streaming_content)
+
+
     def setUp(self):
         media = tempfile.TemporaryDirectory()
         self.addCleanup(media.cleanup)
@@ -218,3 +239,10 @@ class DisplayNameTests(SimpleTestCase):
     def test_plain_name_is_unchanged(self):
         resume = Resume(file="resumes/2026/12/cv.docx")
         self.assertEqual(resume.display_name, "cv.docx")
+
+class DownloadNameTests(SimpleTestCase):
+    def test_repeated_prefix_is_collapsed(self):
+        self.assertEqual(_download_name("tailored/tailored_tailored_cv.docx"), "tailored_cv.docx")
+
+    def test_name_always_ends_in_docx(self):
+        self.assertEqual(_download_name("tailored/odd.pdf"), "odd.docx")

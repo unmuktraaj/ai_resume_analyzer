@@ -259,6 +259,18 @@ def tailor(request, pk):
         'form': form, 'analysis': analysis, 'needs_docx': False,
     })
 
+DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+
+def _download_name(stored_name: str) -> str:
+    """Name the download after the tailored file itself, always ending in .docx."""
+    name = Path(stored_name).name
+    name = re.sub(r'^(tailored_)+', 'tailored_', name)
+    if not name.lower().endswith('.docx'):
+        name = f"{Path(name).stem}.docx"
+    return name
+
+
 @login_required
 def tailored_download(request, pk):
     tailored = get_object_or_404(
@@ -266,9 +278,12 @@ def tailored_download(request, pk):
         pk=pk,
         analysis__resume__owner=request.user,
     )
-    name = f"tailored_{Path(tailored.analysis.resume.file.name).name}"
-    return FileResponse(tailored.file.open('rb'), as_attachment=True, filename=name)
-
+    return FileResponse(
+        tailored.file.open('rb'),
+        as_attachment=True,
+        filename=_download_name(tailored.file.name),
+        content_type=DOCX_MIME,
+    )
 
 @login_required
 @require_POST
