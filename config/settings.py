@@ -211,7 +211,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 #----------------------------
 LOGIN_URL = 'analyzer:login'
 LOGIN_REDIRECT_URL = 'analyzer:dashboard'
-LOGOUT_REDIRECT_URL = 'analyzer:login'
+LOGOUT_REDIRECT_URL = 'analyzer:home'
 
 #----GeminiAi-------
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')

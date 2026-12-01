@@ -3,110 +3,140 @@
 {% block title %}Match result{% endblock %}
 
 {% block content %}
-<div class="card">
-    <h1>Match result</h1>
-    <p class="muted">{{ analysis.resume.file.name }} vs {{ analysis.job }}</p>
-
-    <div class="score-row">
-        <div class="gauge">
-            <canvas id="scoreChart"></canvas>
-            <span class="gauge-label">{{ analysis.score|floatformat:0 }}%</span>
-        </div>
-        <div class="stats">
-            <div><strong>{{ analysis.skill_score|floatformat:0 }}%</strong><span class="muted">Skill match</span></div>
-            <div><strong>{{ analysis.similarity_score|floatformat:0 }}%</strong><span class="muted">Text similarity</span></div>
-        </div>
+<div class="sheet">
+    <div class="page-head">
+        <h1>{{ analysis.job }}</h1>
+        <p class="muted">Matched against {{ analysis.resume.display_name }}</p>
     </div>
-    {{ analysis.score|json_script:"score-data" }}
 
-    {% if not analysis.job.skills %}
-        <p class="muted">No known skills were found in this job description, so the score uses text similarity only.</p>
-    {% endif %}
+    <section>
+        <div class="score-hero">
+            <div class="gauge">
+                <canvas id="scoreChart" aria-hidden="true"></canvas>
+                <span class="gauge-label">{{ analysis.score|floatformat:0 }}%</span>
+            </div>
+            <div>
+                <p class="verdict">{% if analysis.score >= 70 %}Strong match{% elif analysis.score >= 40 %}Partial match{% else %}Weak match{% endif %}</p>
+                <p class="muted" style="max-width:34em;">
+                    {% if analysis.missing_skills %}The job asks for {{ analysis.missing_skills|length }} skill{{ analysis.missing_skills|length|pluralize }} your resume doesn’t show yet.{% else %}Your resume shows every skill we found in this job posting.{% endif %}
+                </p>
+                <div class="stats">
+                    <div><strong>{{ analysis.skill_score|floatformat:0 }}%</strong><span class="muted">Skill match</span></div>
+                    <div><strong>{{ analysis.similarity_score|floatformat:0 }}%</strong><span class="muted">Text similarity</span></div>
+                </div>
+            </div>
+        </div>
+        {{ analysis.score|json_script:"score-data" }}
+    </section>
 
-    <h2>Matched skills ({{ analysis.matched_skills|length }})</h2>
-    {% for skill in analysis.matched_skills %}
-        <span class="chip matched">{{ skill }}</span>
-    {% empty %}
-        <p class="muted">No matching skills.</p>
-    {% endfor %}
-
-    <h2>Missing skills ({{ analysis.missing_skills|length }})</h2>
-    {% for skill in analysis.missing_skills %}
-        <span class="chip missing">{{ skill }}</span>
-    {% empty %}
-        <p class="muted">Nothing missing. Your resume covers every skill in this job.</p>
-    {% endfor %}
-    
-
-    {% comment %} AI Gemini field {% endcomment %}
-    <h2>AI feedback</h2>
-    {% if analysis.ai_feedback %}
-        <p>{{ analysis.ai_feedback.summary }}</p>
-
-        <h3>Strengths</h3>
-        <ul>{% for item in analysis.ai_feedback.strengths %}<li>{{ item }}</li>{% endfor %}</ul>
-
-        <h3>Gaps</h3>
-        <ul>{% for item in analysis.ai_feedback.gaps %}<li>{{ item }}</li>{% endfor %}</ul>
-
-        <h3>Suggestions</h3>
-        <ul>
-            {% for s in analysis.ai_feedback.suggestions %}
-                <li><strong>{{ s.section }}:</strong> {{ s.advice }}</li>
-            {% endfor %}
-        </ul>
-
-        {% if analysis.ai_feedback.extra_job_skills %}
-            <h3>Other skills this job asks for</h3>
-            {% for skill in analysis.ai_feedback.extra_job_skills %}
-                <span class="chip">{{ skill }}</span>
-            {% endfor %}
+    <section>
+        <h2>Skills this job asks for</h2>
+        {% if not analysis.job.skills %}
+            <p class="muted">No known skills were found in this job posting, so the score uses text similarity only.</p>
         {% endif %}
-    {% else %}
-        <p class="muted">Get a written review of how this resume fits the job.</p>
-    {% endif %}
+        <div class="cols">
+            <div>
+                <h3>On your resume ({{ analysis.matched_skills|length }})</h3>
+                {% for skill in analysis.matched_skills %}
+                    <span class="chip matched">{{ skill }}</span>
+                {% empty %}
+                    <p class="muted">None yet.</p>
+                {% endfor %}
+            </div>
+            <div>
+                <h3>Missing ({{ analysis.missing_skills|length }})</h3>
+                {% for skill in analysis.missing_skills %}
+                    <span class="chip missing">{{ skill }}</span>
+                {% empty %}
+                    <p class="muted">Nothing missing.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
 
-    <form method="post" action="{% url 'analyzer:analysis_ai' analysis.pk %}" id="aiForm">
-        {% csrf_token %}
-        <button class="btn" type="submit" id="aiBtn">
-            {% if analysis.ai_feedback %}Regenerate AI feedback{% else %}Get AI feedback{% endif %}
-        </button>
-        <span class="muted" id="aiNote" hidden>Analyzing... this can take up to a minute.</span>
-    </form>
-    <script>
-        document.getElementById('aiForm').addEventListener('submit', function () {
-            document.getElementById('aiBtn').disabled = true;
-            document.getElementById('aiNote').hidden = false;
-        });
-    </script>
-    
-    <h2>Tailor your resume</h2>
-    <p class="muted">Add the missing skills you genuinely have to a copy of your resume. Works with DOCX resumes and keeps your formatting.</p>
-    <a class="btn" href="{% url 'analyzer:tailor' analysis.pk %}">Tailor my resume</a>
-    {% for t in analysis.tailored_resumes.all %}
-        <p>
-            <a href="{% url 'analyzer:tailored_download' t.pk %}">Download</a>
-            <span class="muted">&middot; added {{ t.added_skills|join:", " }} &middot; {{ t.created_at|date:"d M Y, H:i" }}</span>
-        </p>
-    {% endfor %}
+    <section>
+        <h2>AI feedback</h2>
+        {% if analysis.ai_feedback %}
+            <p class="prose">{{ analysis.ai_feedback.summary }}</p>
+            <div class="cols">
+                <div>
+                    <h3>Strengths</h3>
+                    <ul class="notes">{% for item in analysis.ai_feedback.strengths %}<li>{{ item }}</li>{% endfor %}</ul>
+                </div>
+                <div>
+                    <h3>Gaps</h3>
+                    <ul class="notes">{% for item in analysis.ai_feedback.gaps %}<li>{{ item }}</li>{% endfor %}</ul>
+                </div>
+            </div>
+            <h3>What to change</h3>
+            <ul class="notes">
+                {% for s in analysis.ai_feedback.suggestions %}
+                    <li><strong>{{ s.section }}.</strong> {{ s.advice }}</li>
+                {% endfor %}
+            </ul>
+            {% if analysis.ai_feedback.extra_job_skills %}
+                <h3>Other skills this job asks for</h3>
+                {% for skill in analysis.ai_feedback.extra_job_skills %}
+                    <span class="chip">{{ skill }}</span>
+                {% endfor %}
+            {% endif %}
+        {% else %}
+            <p class="muted">Get a written review of how this resume fits the job: strengths, gaps and what to change.</p>
+        {% endif %}
 
+        <form method="post" action="{% url 'analyzer:analysis_ai' analysis.pk %}" id="aiForm" class="actions">
+            {% csrf_token %}
+            <button class="btn{% if analysis.ai_feedback %} btn-outline{% endif %}" type="submit" id="aiBtn">
+                {% if analysis.ai_feedback %}Regenerate AI feedback{% else %}Get AI feedback{% endif %}
+            </button>
+            <span class="muted" id="aiNote" hidden>Analyzing... this can take up to a minute.</span>
+        </form>
+    </section>
 
-    <p style="margin-top: 24px;">
+    <section>
+        <h2>Tailor your resume</h2>
+        <div class="panel-tailor">
+            <p>Add the missing skills you genuinely have to a copy of your resume. Your original stays untouched and the formatting is kept. If your resume is a PDF, you’ll be asked for a Word version first.</p>
+            <a class="btn" href="{% url 'analyzer:tailor' analysis.pk %}">Tailor my resume</a>
+        </div>
+        {% with copies=analysis.tailored_resumes.all %}
+            {% if copies %}
+            <ul class="downloads">
+                {% for t in copies %}
+                <li>
+                    <div class="dl-info">
+                        <p class="dl-title">Tailored resume</p>
+                        <p class="dl-meta">Created {{ t.created_at|date:"d M Y, H:i" }}</p>
+                        {% for skill in t.added_skills %}<span class="chip">{{ skill }}</span>{% endfor %}
+                    </div>
+                    <a class="btn btn-outline btn-sm" href="{% url 'analyzer:tailored_download' t.pk %}">Download Word file</a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        {% endwith %}
+    </section>
+
+    <div class="actions">
         <a class="btn" href="{% url 'analyzer:match' analysis.resume.pk %}">Try another job</a>
         <a class="btn btn-outline" href="{% url 'analyzer:history' %}">History</a>
-    </p>
+    </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-    const score = JSON.parse(document.getElementById('score-data').textContent);
-    const color = score >= 70 ? '#16a34a' : score >= 40 ? '#f59e0b' : '#dc2626';
+    var score = JSON.parse(document.getElementById('score-data').textContent);
+    var color = score >= 70 ? '#2E7D32' : score >= 40 ? '#B26A00' : '#C62B45';
     new Chart(document.getElementById('scoreChart'), {
         type: 'doughnut',
-        data: { datasets: [{ data: [score, 100 - score], backgroundColor: [color, '#e2e8f0'], borderWidth: 0 }] },
+        data: { datasets: [{ data: [score, 100 - score], backgroundColor: [color, '#E3E8F0'], borderWidth: 0 }] },
         options: { cutout: '75%', plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+    });
+    document.getElementById('aiForm').addEventListener('submit', function () {
+        document.getElementById('aiBtn').disabled = true;
+        document.getElementById('aiNote').hidden = false;
     });
 </script>
 {% endblock %}

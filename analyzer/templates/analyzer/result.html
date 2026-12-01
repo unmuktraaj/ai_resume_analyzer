@@ -1,28 +1,41 @@
 {% extends "base.html" %}
 
-{% block title %}Result{% endblock %}
+{% block title %}Your resume{% endblock %}
 
 {% block content %}
-<div class="card">
-    <h1>Resume analysis</h1>
-    <p class="muted">{{ resume.file.name }} &middot; {{ resume.get_status_display }}</p>
+<div class="sheet">
+    <div class="page-head">
+        <h1>{{ resume.display_name }}</h1>
+        <p><span class="badge {% if resume.status == 'processed' %}ok{% elif resume.status == 'failed' %}fail{% endif %}">{{ resume.get_status_display }}</span></p>
+    </div>
 
     {% if resume.status == "processed" %}
-        <h2>Skills found ({{ resume.skills|length }})</h2>
-        {% for skill in resume.skills %}
-            <span class="chip">{{ skill }}</span>
-        {% empty %}
-            <p class="muted">No known skills were detected in this resume.</p>
-        {% endfor %}
-
-        <h2>Extracted text</h2>
-        <pre style="white-space: pre-wrap;">{{ resume.extracted_text }}</pre>
+        <section>
+            <h2>Skills we found ({{ resume.skills|length }})</h2>
+            {% for skill in resume.skills %}
+                <span class="chip">{{ skill }}</span>
+            {% empty %}
+                <p class="muted">No known skills were detected in this resume.</p>
+            {% endfor %}
+        </section>
+        <section>
+            <details>
+                <summary>Show the text we read</summary>
+                <pre>{{ resume.extracted_text }}</pre>
+            </details>
+            <p class="muted">If this text looks wrong or incomplete, your file may use columns or images that we can’t read.</p>
+        </section>
+        <div class="actions">
+            <a class="btn" href="{% url 'analyzer:match' resume.pk %}">Match with a job</a>
+            <a class="btn btn-outline" href="{% url 'analyzer:upload' %}">Upload another</a>
+        </div>
     {% else %}
-        <p>This file could not be processed.</p>
+        <section>
+            <p>We couldn’t read this file. {{ resume.error_message }}</p>
+        </section>
+        <div class="actions">
+            <a class="btn" href="{% url 'analyzer:upload' %}">Upload another file</a>
+        </div>
     {% endif %}
-
-    {% if resume.status == "processed" %}
-        <a class="btn" href="{% url 'analyzer:match' resume.pk %}">Match with a job</a>
-    {% endif %}
-    <a class="btn btn-outline" href="{% url 'analyzer:upload' %}">Upload another</a>
+</div>
 {% endblock %}

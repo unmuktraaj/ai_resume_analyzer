@@ -23,7 +23,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .auth_forms import RegisterForm
-from .forms import JobDescriptionForm, ResumeUploadForm, TailorForm
+from .forms import DocxVersionForm, JobDescriptionForm, ResumeUploadForm, TailorForm
 from .models import Analysis, JobDescription, Resume, TailoredResume
 from .services.docx_tailor import TailorError, clean_skills, tailor_docx
 from .services.matcher import run_analysis
@@ -43,6 +43,12 @@ def register(request):
     else:
         form = RegisterForm()
     return render(request, 'registration/register.html', {'form': form})
+
+
+def home(request):
+    if request.user.is_authenticated:
+        return redirect('analyzer:dashboard')
+    return render(request, 'home.html')
 
 
 @login_required
@@ -146,6 +152,7 @@ def delete_resume(request, pk):
     for tailored in TailoredResume.objects.filter(analysis__resume=resume):
         tailored.file.delete(save=False)
     with transaction.atomic():
+        resume.docx_version.delete(save=False)
         resume.file.delete(save=False)
         resume.delete()  # also deletes its analyses
         JobDescription.objects.filter(pk__in=job_ids, analyses__isnull=True).delete()
@@ -197,72 +204,40 @@ def tailor(request, pk):
         pk=pk,
         resume__owner=request.user,
     )
-
     resume = analysis.resume
-
-    if not resume.file.name.lower().endswith('.docx'):
-        messages.error(
-            request,
-            "Tailoring edits your original file, which only works for DOCX resumes. "
-            "Upload a DOCX version of your resume to use it.",
-        )
-        return redirect('analyzer:analysis', pk=analysis.pk)
+    source = resume.editable_file
+    if source is None:
+        return render(request, 'analyzer/tailor.html', {
+            'analysis': analysis,
+            'needs_docx': True,
+            'docx_form': DocxVersionForm(resume=resume),
+        })
 
     options = _tailor_options(analysis)
-
     if not options:
         messages.info(request, "There are no missing skills to add for this job.")
         return redirect('analyzer:analysis', pk=analysis.pk)
 
     if request.method == 'POST':
         form = TailorForm(request.POST, options=options)
-
         if form.is_valid():
             output = BytesIO()
-
             try:
-                with resume.file.open('rb') as source_file:
-                    added = tailor_docx(
-                        source_file,
-                        output,
-                        form.cleaned_data['skills'],
-                    )
-
-                tailored = TailoredResume(
-                    analysis=analysis,
-                    added_skills=added,
-                )
-
-                filename = f"{uuid4().hex}.docx"
-
-                tailored.file.save(
-                    filename,
-                    ContentFile(output.getvalue()),
-                    save=True,
-                )
-
+                with source.open('rb') as source_file:
+                    added = tailor_docx(source_file, output, form.cleaned_data['skills'])
             except TailorError as exc:
                 messages.error(request, str(exc))
-            except Exception:
-                messages.error(
-                    request,
-                    "Something went wrong while creating your tailored resume.",
-                )
             else:
-                messages.success(
-                    request,
-                    "Your tailored resume is ready to download.",
-                )
+                filename = f"tailored_{Path(source.name).name}"
+                tailored = TailoredResume(analysis=analysis, added_skills=added)
+                tailored.file.save(filename, ContentFile(output.getvalue()), save=True)
+                messages.success(request, "Your tailored resume is ready to download.")
                 return redirect('analyzer:analysis', pk=analysis.pk)
-
     else:
         form = TailorForm(options=options)
-
-    return render(
-        request,
-        'analyzer/tailor.html',
-        {'form': form, 'analysis': analysis},
-    )
+    return render(request, 'analyzer/tailor.html', {
+        'form': form, 'analysis': analysis, 'needs_docx': False,
+    })
 
 @login_required
 def tailored_download(request, pk):
@@ -273,3 +248,25 @@ def tailored_download(request, pk):
     )
     name = f"tailored_{Path(tailored.analysis.resume.file.name).name}"
     return FileResponse(tailored.file.open('rb'), as_attachment=True, filename=name)
+
+
+@login_required
+@require_POST
+def upload_docx_version(request, pk):
+    analysis = get_object_or_404(
+        Analysis.objects.select_related('resume'),
+        pk=pk,
+        resume__owner=request.user,
+    )
+    resume = analysis.resume
+    form = DocxVersionForm(request.POST, request.FILES, resume=resume)
+    if form.is_valid():
+        if resume.docx_version:
+            resume.docx_version.delete(save=False)
+        resume.docx_version = form.cleaned_data['file']
+        resume.save(update_fields=['docx_version'])
+        messages.success(request, "Word version saved. Now choose the skills to add.")
+        return redirect('analyzer:tailor', pk=analysis.pk)
+    return render(request, 'analyzer/tailor.html', {
+        'analysis': analysis, 'needs_docx': True, 'docx_form': form,
+    })

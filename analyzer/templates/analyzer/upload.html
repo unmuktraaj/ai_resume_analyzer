@@ -1,16 +1,73 @@
 {% extends "base.html" %}
 
-{% block title %}Upload Resume{% endblock %}
+{% block title %}Upload resume{% endblock %}
 
 {% block content %}
-<div class="card">
+<div class="card narrow" style="max-width:640px;">
     <h1>Upload your resume</h1>
-    <p class="muted">PDF or DOCX, up to 5 MB.</p>
-    <form method="post" enctype="multipart/form-data">
+    <p class="muted">PDF or Word (.docx), up to 5 MB. Word files can also be tailored later.</p>
+    <form method="post" enctype="multipart/form-data" id="uploadForm">
         {% csrf_token %}
         {{ form.file.errors }}
-        {{ form.file }}
-        <p><button class="btn" type="submit">Upload</button></p>
+        <label class="dropzone" id="dropzone">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 4h14l8 8v24H10z" fill="#fff" stroke="#17202E" stroke-width="2" stroke-linejoin="round"/><path d="M20 30V19m0 0-4 4m4-4 4 4" fill="none" stroke="#2540D9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <strong>Drop your resume here</strong>
+            <span class="muted">or click to choose a file</span>
+            <span class="picked" id="picked" hidden></span>
+            {{ form.file }}
+        </label>
+        <p class="field-error" id="fileError" role="alert"></p>
+        <button class="btn" type="submit" id="uploadBtn">Upload and read my resume</button>
+        <span class="muted" id="uploadNote" hidden>Reading your resume...</span>
     </form>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var form = document.getElementById('uploadForm');
+    var zone = document.getElementById('dropzone');
+    var input = form.querySelector('input[type=file]');
+    var picked = document.getElementById('picked');
+    var error = document.getElementById('fileError');
+    var button = document.getElementById('uploadBtn');
+    var note = document.getElementById('uploadNote');
+    var MAX = 5 * 1024 * 1024;
+
+    input.accept = '.pdf,.docx';
+    button.disabled = true;
+
+    function bad(message) {
+        error.textContent = message;
+        zone.classList.add('is-bad');
+        button.disabled = true;
+    }
+
+    function check() {
+        var file = input.files[0];
+        error.textContent = '';
+        zone.classList.remove('is-bad');
+        if (!file) { picked.hidden = true; button.disabled = true; return; }
+        picked.textContent = file.name;
+        picked.hidden = false;
+        var name = file.name.toLowerCase();
+        if (!(name.endsWith('.pdf') || name.endsWith('.docx'))) { bad('Only PDF or Word (.docx) files are accepted.'); return; }
+        if (file.size > MAX) { bad('That file is larger than 5 MB.'); return; }
+        button.disabled = false;
+    }
+
+    ['dragenter', 'dragover'].forEach(function (type) {
+        zone.addEventListener(type, function (e) { e.preventDefault(); zone.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (type) {
+        zone.addEventListener(type, function (e) { e.preventDefault(); zone.classList.remove('is-over'); });
+    });
+    zone.addEventListener('drop', function (e) {
+        if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; check(); }
+    });
+    input.addEventListener('change', check);
+    form.addEventListener('submit', function () { button.disabled = true; note.hidden = false; });
+})();
+</script>
 {% endblock %}

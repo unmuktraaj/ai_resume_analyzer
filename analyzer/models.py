@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from pathlib import Path
 
 
 class Resume(models.Model):
@@ -16,6 +17,7 @@ class Resume(models.Model):
         related_name='resumes',
     )
     file = models.FileField(upload_to='resumes/%Y/%m/')
+    docx_version = models.FileField(upload_to='resumes/docx/%Y/%m/', blank=True, null=True)
     extracted_text = models.TextField(blank=True)
     skills = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
@@ -27,6 +29,20 @@ class Resume(models.Model):
 
     def __str__(self):
         return self.file.name
+
+
+    @property
+    def editable_file(self):
+        """The Word file tailoring can edit, or None."""
+        if self.docx_version:
+            return self.docx_version
+        if self.file and self.file.name.lower().endswith('.docx'):
+            return self.file
+        return None
+    
+    @property
+    def display_name(self):
+        return Path(self.file.name).name if self.file else ""
 
 
 class JobDescription(models.Model):

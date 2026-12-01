@@ -6,7 +6,8 @@ from . import views
 app_name = 'analyzer'
 
 urlpatterns = [
-    path('', views.upload_resume, name='upload'),
+    path('', views.home, name='home'),
+    path('upload/', views.upload_resume, name='upload'),
     path('dashboard/', views.dashboard, name='dashboard'),
     path('result/<int:pk>/', views.result, name='result'),
     path('resume/<int:pk>/match/', views.match, name='match'),
@@ -19,5 +20,6 @@ urlpatterns = [
     path('login/', auth_views.LoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('analysis/<int:pk>/tailor/', views.tailor, name='tailor'),
+    path('analysis/<int:pk>/docx/', views.upload_docx_version, name='upload_docx'),
     path('tailored/<int:pk>/download/', views.tailored_download, name='tailored_download'),
 ]

@@ -3,10 +3,11 @@
 {% block title %}Match with a job{% endblock %}
 
 {% block content %}
-<div class="card">
+<div class="card narrow" style="max-width:720px;">
     <h1>Match with a job</h1>
-    <p class="muted">Resume: {{ resume.file.name }}</p>
-    <form method="post">
+    <p class="muted">Resume: {{ resume.display_name }}</p>
+    <p>Paste the full job posting. The more of it you paste, the better the match.</p>
+    <form method="post" id="matchForm">
         {% csrf_token %}
         <div class="field">
             {{ form.title.label_tag }}
@@ -18,8 +19,18 @@
             {{ form.text.errors }}
             {{ form.text }}
         </div>
-        <button class="btn" type="submit">Calculate match</button>
+        <button class="btn" type="submit" id="matchBtn">Calculate match</button>
         <a class="btn btn-outline" href="{% url 'analyzer:result' resume.pk %}">Back</a>
+        <span class="muted" id="matchNote" hidden>Comparing...</span>
     </form>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('matchForm').addEventListener('submit', function () {
+        document.getElementById('matchBtn').disabled = true;
+        document.getElementById('matchNote').hidden = false;
+    });
+</script>
 {% endblock %}

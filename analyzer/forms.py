@@ -1,6 +1,8 @@
 from django import forms
 
 from .models import JobDescription, Resume
+from .services.skill_extractor import extract_skills
+from .utils.extractor import ExtractionError, extract_text
 
 ALLOWED_EXTENSIONS = ('.pdf', '.docx')
 MAX_SIZE_MB = 5
@@ -53,3 +55,33 @@ class TailorForm(forms.Form):
     def __init__(self, *args, options=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['skills'].choices = [(s, s) for s in options]
+
+
+class DocxVersionForm(forms.Form):
+    file = forms.FileField(label="Word version of your resume")
+
+    def __init__(self, *args, resume=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.resume = resume
+
+    def clean_file(self):
+        f = self.cleaned_data['file']
+        if not f.name.lower().endswith('.docx'):
+            raise forms.ValidationError("Only Word (.docx) files are accepted.")
+        if f.size > MAX_SIZE_MB * 1024 * 1024:
+            raise forms.ValidationError(f"File is too large (max {MAX_SIZE_MB} MB).")
+        try:
+            text = extract_text(f)
+        except ExtractionError:
+            raise forms.ValidationError("This file could not be opened as a Word document.")
+        finally:
+            f.seek(0)
+        if not text:
+            raise forms.ValidationError("This Word file has no readable text.")
+        if self.resume and self.resume.skills:
+            if not set(extract_skills(text)) & set(self.resume.skills):
+                raise forms.ValidationError(
+                    "This Word file doesn’t seem to match the resume you analysed. "
+                    "Upload the Word version of the same resume."
+                )
+        return f

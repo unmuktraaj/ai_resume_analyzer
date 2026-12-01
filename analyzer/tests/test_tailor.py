@@ -2,6 +2,7 @@ import os
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 import docx
 from django.contrib.auth.models import User
@@ -85,6 +86,7 @@ class TailorViewTests(TestCase):
     def setUp(self):
         media = tempfile.TemporaryDirectory()
         self.addCleanup(media.cleanup)
+        self.media_dir = media.name
         ctx = override_settings(MEDIA_ROOT=media.name)
         ctx.enable()
         self.addCleanup(ctx.disable)
@@ -132,17 +134,87 @@ class TailorViewTests(TestCase):
         self.client.login(username='bob', password='pass12345')
         self.assertEqual(self.client.get(self.url).status_code, 404)
 
-    def test_pdf_resume_is_redirected_with_message(self):
-        pdf = Resume(owner=self.alice, status=Resume.Status.PROCESSED)
+    def make_pdf_analysis(self):
+        pdf = Resume(
+            owner=self.alice, extracted_text="Python SQL", skills=["Python", "SQL"],
+            status=Resume.Status.PROCESSED,
+        )
         pdf.file.save("r.pdf", ContentFile(b"x"), save=False)
         pdf.save()
-        analysis = Analysis.objects.create(
+        return Analysis.objects.create(
             resume=pdf, job=self.analysis.job, score=1, skill_score=1,
-            similarity_score=1, matched_skills=[], missing_skills=["Docker"],
+            similarity_score=1, matched_skills=["Python"], missing_skills=["Docker"],
         )
+
+    def docx_upload(self, name="mine.docx", lines=("Python, SQL",)):
+        path = Path(self.media_dir) / "upload_tmp.docx"
+        build_docx(path, skill_lines=lines)
+        return SimpleUploadedFile(name, path.read_bytes())
+
+    def test_pdf_resume_asks_for_a_docx_version(self):
+        analysis = self.make_pdf_analysis()
         self.client.login(username='alice', password='pass12345')
         response = self.client.get(reverse('analyzer:tailor', args=[analysis.pk]))
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Upload a Word version")
+
+    def test_uploading_docx_version_enables_tailoring(self):
+        analysis = self.make_pdf_analysis()
+        self.client.login(username='alice', password='pass12345')
+        response = self.client.post(
+            reverse('analyzer:upload_docx', args=[analysis.pk]), {'file': self.docx_upload()}
+        )
+        self.assertRedirects(response, reverse('analyzer:tailor', args=[analysis.pk]))
+        analysis.resume.refresh_from_db()
+        self.assertTrue(analysis.resume.docx_version)
+        self.client.post(
+            reverse('analyzer:tailor', args=[analysis.pk]),
+            {'skills': ['Docker'], 'confirm': 'on'},
+        )
+        tailored = TailoredResume.objects.get()
+        self.assertIn("Python, SQL, Docker", read(tailored.file.path))
+
+    def test_rejects_non_docx_upload(self):
+        analysis = self.make_pdf_analysis()
+        self.client.login(username='alice', password='pass12345')
+        response = self.client.post(
+            reverse('analyzer:upload_docx', args=[analysis.pk]),
+            {'file': SimpleUploadedFile("x.txt", b"hello")},
+        )
+        self.assertEqual(response.status_code, 200)
+        analysis.resume.refresh_from_db()
+        self.assertFalse(analysis.resume.docx_version)
+
+    def test_rejects_docx_that_does_not_match_resume(self):
+        analysis = self.make_pdf_analysis()
+        self.client.login(username='alice', password='pass12345')
+        response = self.client.post(
+            reverse('analyzer:upload_docx', args=[analysis.pk]),
+            {'file': self.docx_upload(lines=("Gardening, Cooking",))},
+        )
+        self.assertEqual(response.status_code, 200)
+        analysis.resume.refresh_from_db()
+        self.assertFalse(analysis.resume.docx_version)
+
+    def test_other_user_cannot_upload_docx_version(self):
+        analysis = self.make_pdf_analysis()
+        self.client.login(username='bob', password='pass12345')
+        response = self.client.post(
+            reverse('analyzer:upload_docx', args=[analysis.pk]), {'file': self.docx_upload()}
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_deleting_resume_removes_docx_version_file(self):
+        analysis = self.make_pdf_analysis()
+        self.client.login(username='alice', password='pass12345')
+        self.client.post(
+            reverse('analyzer:upload_docx', args=[analysis.pk]), {'file': self.docx_upload()}
+        )
+        analysis.resume.refresh_from_db()
+        path = analysis.resume.docx_version.path
+        self.assertTrue(os.path.exists(path))
+        self.client.post(reverse('analyzer:delete_resume', args=[analysis.resume.pk]))
+        self.assertFalse(os.path.exists(path))
 
     def test_download_is_private(self):
         self.post(skills=["Docker"], confirm="on")

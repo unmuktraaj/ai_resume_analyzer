@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}Register{% endblock %}
+{% block title %}Create account{% endblock %}
 
 {% block content %}
-<div class="card">
+<div class="card narrow">
     <h1>Create an account</h1>
     <form method="post">
         {% csrf_token %}
@@ -12,11 +12,11 @@
             {{ field.label_tag }}
             {{ field.errors }}
             {{ field }}
-            {% if field.help_text %}<small class="muted">{{ field.help_text|safe }}</small>{% endif %}
+            {% if field.help_text %}<small>{{ field.help_text|safe }}</small>{% endif %}
         </div>
         {% endfor %}
-        <button class="btn" type="submit">Register</button>
+        <button class="btn" type="submit">Create account</button>
     </form>
-    <p class="muted">Already registered? <a href="{% url 'analyzer:login' %}">Log in</a></p>
+    <p class="muted" style="margin-top:20px;">Already registered? <a href="{% url 'analyzer:login' %}">Log in</a></p>
 </div>
 {% endblock %}

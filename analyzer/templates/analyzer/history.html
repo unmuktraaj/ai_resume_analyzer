@@ -3,35 +3,45 @@
 {% block title %}History{% endblock %}
 
 {% block content %}
-<div class="card">
-    <h1>Analysis history</h1>
+<div class="sheet">
+    <div class="head-row">
+        <h1 style="margin:0;">Analysis history</h1>
+        <a class="btn btn-sm" href="{% url 'analyzer:upload' %}">Upload a resume</a>
+    </div>
     {% if analyses %}
-    <table class="list">
+    <table class="list" style="margin-top:16px;">
         <thead>
-            <tr><th>Resume</th><th>Job</th><th>Score</th><th>Date</th><th></th></tr>
+            <tr><th>Job</th><th>Resume</th><th>Score</th><th>Date</th><th></th></tr>
         </thead>
         <tbody>
         {% for a in analyses %}
             <tr>
-                <td>{{ a.resume.file.name|cut:"resumes/" }}</td>
                 <td>{{ a.job }}</td>
-                <td><strong>{{ a.score|floatformat:0 }}%</strong></td>
+                <td class="muted">{{ a.resume.display_name }}</td>
+                <td>
+                    <span class="meter {% if a.score >= 70 %}good{% elif a.score >= 40 %}mid{% else %}low{% endif %}"><span style="width:{{ a.score|floatformat:0 }}%"></span></span>
+                    <strong>{{ a.score|floatformat:0 }}%</strong>
+                </td>
                 <td class="muted">{{ a.created_at|date:"d M Y, H:i" }}</td>
                 <td>
-                    <a class="btn btn-sm" href="{% url 'analyzer:analysis' a.pk %}">View</a>
-                    <form class="inline-form" method="post" action="{% url 'analyzer:delete_analysis' a.pk %}"
-                          onsubmit="return confirm('Delete this analysis?');">
-                        {% csrf_token %}
-                        <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-                    </form>
+                    <div class="row-actions">
+                        <a class="btn btn-outline btn-sm" href="{% url 'analyzer:analysis' a.pk %}">View</a>
+                        <form class="inline-form" method="post" action="{% url 'analyzer:delete_analysis' a.pk %}"
+                              onsubmit="return confirm('Delete this analysis?');">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+                        </form>
+                    </div>
                 </td>
             </tr>
         {% endfor %}
         </tbody>
     </table>
     {% else %}
-        <p class="muted">No analyses yet. Upload a resume and match it with a job to get started.</p>
+        <div class="empty">
+            <p>No analyses yet. Upload a resume and match it with a job to see your first score.</p>
+            <a class="btn" href="{% url 'analyzer:upload' %}">Upload your resume</a>
+        </div>
     {% endif %}
-    <p><a class="btn" href="{% url 'analyzer:upload' %}">Upload a resume</a></p>
 </div>
 {% endblock %}

@@ -3,20 +3,99 @@
 {% block title %}Tailor resume{% endblock %}
 
 {% block content %}
-<div class="card">
+<div class="card narrow" style="max-width:640px;">
+{% if needs_docx %}
+    <h1>Upload a Word version of your resume</h1>
+    <p>Tailoring edits your original file, which only works for Word (.docx) resumes. Your resume is a PDF, so upload the Word version of the same resume here and we’ll use it for tailoring.</p>
+    <p class="muted">Your PDF and its analysis stay as they are. If you don’t have a Word version, open the PDF in Word or Google Docs and save it as .docx. Check that it looks right before uploading.</p>
+    <form method="post" enctype="multipart/form-data" action="{% url 'analyzer:upload_docx' analysis.pk %}" id="docxForm">
+        {% csrf_token %}
+        {{ docx_form.file.errors }}
+        <label class="dropzone" id="dropzone">
+            <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 4h14l8 8v24H10z" fill="#fff" stroke="#17202E" stroke-width="2" stroke-linejoin="round"/><path d="M20 30V19m0 0-4 4m4-4 4 4" fill="none" stroke="#2540D9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <strong>Drop your Word resume here</strong>
+            <span class="muted">or click to choose a .docx file</span>
+            <span class="picked" id="picked" hidden></span>
+            {{ docx_form.file }}
+        </label>
+        <p class="field-error" id="fileError" role="alert"></p>
+        <button class="btn" type="submit" id="docxBtn">Use this Word file</button>
+        <a class="btn btn-outline" href="{% url 'analyzer:analysis' analysis.pk %}">Back</a>
+    </form>
+{% else %}
     <h1>Tailor your resume</h1>
     <p class="muted">Your original file is not changed. We make a copy and add the skills you tick to its Skills section. Fonts and layout stay as they are.</p>
     <p><strong>Only tick skills you genuinely have.</strong> A skill you cannot talk about in an interview can cost you the job.</p>
-    <form method="post">
+    <form method="post" id="tailorForm">
         {% csrf_token %}
         {{ form.skills.errors }}
+        <div class="picks">
         {% for checkbox in form.skills %}
-            <div class="field"><label>{{ checkbox.tag }} {{ checkbox.choice_label }}</label></div>
+            <label class="pick">{{ checkbox.tag }} {{ checkbox.choice_label }}</label>
         {% endfor %}
+        </div>
         {{ form.confirm.errors }}
         <div class="field"><label>{{ form.confirm }} {{ form.confirm.label }}</label></div>
-        <button class="btn" type="submit">Create tailored resume</button>
+        <button class="btn" type="submit" id="tailorBtn">Create tailored resume</button>
         <a class="btn btn-outline" href="{% url 'analyzer:analysis' analysis.pk %}">Back</a>
+        <span class="muted" id="tailorNote" hidden>Working... this can take up to a minute.</span>
     </form>
+{% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var tailorForm = document.getElementById('tailorForm');
+    if (tailorForm) {
+        tailorForm.addEventListener('submit', function () {
+            document.getElementById('tailorBtn').disabled = true;
+            document.getElementById('tailorNote').hidden = false;
+        });
+        return;
+    }
+    var form = document.getElementById('docxForm');
+    if (!form) { return; }
+    var zone = document.getElementById('dropzone');
+    var input = form.querySelector('input[type=file]');
+    var picked = document.getElementById('picked');
+    var error = document.getElementById('fileError');
+    var button = document.getElementById('docxBtn');
+    var MAX = 5 * 1024 * 1024;
+
+    input.accept = '.docx';
+    button.disabled = true;
+
+    function bad(message) {
+        error.textContent = message;
+        zone.classList.add('is-bad');
+        button.disabled = true;
+    }
+
+    function check() {
+        var file = input.files[0];
+        error.textContent = '';
+        zone.classList.remove('is-bad');
+        if (!file) { picked.hidden = true; button.disabled = true; return; }
+        picked.textContent = file.name;
+        picked.hidden = false;
+        if (!file.name.toLowerCase().endsWith('.docx')) { bad('Only Word (.docx) files are accepted.'); return; }
+        if (file.size > MAX) { bad('That file is larger than 5 MB.'); return; }
+        button.disabled = false;
+    }
+
+    ['dragenter', 'dragover'].forEach(function (type) {
+        zone.addEventListener(type, function (e) { e.preventDefault(); zone.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (type) {
+        zone.addEventListener(type, function (e) { e.preventDefault(); zone.classList.remove('is-over'); });
+    });
+    zone.addEventListener('drop', function (e) {
+        if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; check(); }
+    });
+    input.addEventListener('change', check);
+    form.addEventListener('submit', function () { button.disabled = true; });
+})();
+</script>
 {% endblock %}

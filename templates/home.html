@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Resume Analyzer: see what your resume is missing{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-copy">
+        <h1>See what your resume is missing for the job you want</h1>
+        <p class="lead">Upload your resume and paste a job posting. You get a match score, the skills you already show, the ones you don’t, and written feedback on how to improve.</p>
+        <div class="hero-actions">
+            <a class="btn" href="{% url 'analyzer:register' %}">Upload your resume</a>
+            <a class="btn btn-outline" href="{% url 'analyzer:login' %}">Log in</a>
+        </div>
+    </div>
+    <div class="sample-wrap" role="img" aria-label="Example of a resume marked up with matched and missing skills">
+        <div class="sheet sample">
+            <p class="sample-name">Priya Nair</p>
+            <p class="sample-role">Backend developer</p>
+            <p class="sample-h">Skills</p>
+            <p><span class="hit" style="--i:0">Python</span>, <span class="hit" style="--i:1">Django</span>, <span class="hit" style="--i:2">PostgreSQL</span>, Git, <span class="hit" style="--i:3">REST APIs</span></p>
+            <p class="sample-h">Experience</p>
+            <p>Built and maintained REST APIs for an internal inventory tool used by 40 staff.</p>
+            <div class="sample-note"><strong>72% match</strong> for “Python Developer”. Missing from this resume: <span class="miss">AWS</span>, <span class="miss">Docker</span>.</div>
+        </div>
+    </div>
+</section>
+
+<ol class="steps">
+    <li>
+        <h3>Upload your resume</h3>
+        <p>PDF or Word. We read the text and list the skills it shows.</p>
+    </li>
+    <li>
+        <h3>Paste a job posting</h3>
+        <p>You get a match score, the skills you have, and the ones you’re missing.</p>
+    </li>
+    <li>
+        <h3>Tailor a copy</h3>
+        <p>Tick the missing skills you really have. We add them to a copy of your Word resume and leave its formatting alone.</p>
+    </li>
+</ol>
+{% endblock %}
