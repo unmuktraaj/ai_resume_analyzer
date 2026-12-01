@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Before and after{% endblock %}
+
+{% block content %}
+<div class="sheet">
+    <div class="page-head">
+        <h1>Before and after tailoring</h1>
+        <p class="muted">Both resumes are scored against the same job: {{ before.job }}</p>
+    </div>
+
+    <section>
+        <div class="cols">
+            <div>
+                <h3>Original resume</h3>
+                <p class="score">{{ before.score|floatformat:0 }}%</p>
+                <p class="muted">{{ before.resume.display_name }}<br>Skill match {{ before.skill_score|floatformat:0 }}%</p>
+            </div>
+            <div>
+                <h3>Tailored resume</h3>
+                <p class="score">{{ after.score|floatformat:0 }}%</p>
+                <p class="muted">{{ after.resume.display_name }}<br>Skill match {{ after.skill_score|floatformat:0 }}%</p>
+            </div>
+        </div>
+        <p class="verdict">
+            {% if change > 0 %}Your score went up by {{ points }} point{{ points|pluralize }}.
+            {% elif change < 0 %}Your score went down by {{ points }} point{{ points|pluralize }}.
+            {% else %}Your score did not change.{% endif %}
+        </p>
+        <p class="muted">The score combines how many of the job’s skills your resume shows with how closely the wording matches the job posting.</p>
+    </section>
+
+    <section>
+        <div class="cols">
+            <div>
+                <h3>Now matched ({{ now_matched|length }})</h3>
+                {% for skill in now_matched %}
+                    <span class="chip matched">{{ skill }}</span>
+                {% empty %}
+                    <p class="muted">No new skills matched.</p>
+                {% endfor %}
+            </div>
+            <div>
+                <h3>Still missing ({{ after.missing_skills|length }})</h3>
+                {% for skill in after.missing_skills %}
+                    <span class="chip missing">{{ skill }}</span>
+                {% empty %}
+                    <p class="muted">Nothing missing.</p>
+                {% endfor %}
+            </div>
+        </div>
+        {% if not_counted %}
+            <p class="muted" style="margin-top:16px;">Added to your resume but not counted in the score, because they are not in our skill list:
+                {% for skill in not_counted %}{{ skill }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+        {% endif %}
+    </section>
+
+    <div class="actions">
+        <a class="btn" href="{% url 'analyzer:tailored_preview' tailored.pk %}">Preview tailored resume</a>
+        <a class="btn btn-outline" href="{% url 'analyzer:tailored_download' tailored.pk %}">Download Word file</a>
+        <a class="btn btn-outline" href="{% url 'analyzer:analysis' after.pk %}">Open full analysis of the tailored resume</a>
+        <a class="btn btn-outline" href="{% url 'analyzer:analysis' before.pk %}">Back</a>
+    </div>
+</div>
+{% endblock %}

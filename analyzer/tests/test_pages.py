@@ -43,5 +43,5 @@ class PageRenderTests(test_views.ViewTestBase):
         self.addCleanup(tailored.file.delete, False)
         response = self.client.get(reverse('analyzer:analysis', args=[self.analysis.pk]))
         self.assertContains(response, "Good fit overall.")
-        self.assertContains(response, "Download Word file")
+        self.assertContains(response, reverse('analyzer:tailored_download', args=[tailored.pk]))
         self.assertContains(response, "Add AWS if you have used it.")

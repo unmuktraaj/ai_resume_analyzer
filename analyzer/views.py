@@ -7,6 +7,11 @@ from uuid import uuid4
 from io import BytesIO
 from django.core.files.base import ContentFile
 
+from django.db.models import Prefetch
+from django.utils.safestring import mark_safe
+
+from .services.compare import CompareError, compare_tailored
+from .services.docx_preview import PreviewError, render_docx_html
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -129,7 +134,12 @@ def match(request, pk):
 @login_required
 def analysis_detail(request, pk):
     analysis = get_object_or_404(
-        Analysis.objects.select_related('resume', 'job'),
+        Analysis.objects.select_related('resume', 'job').prefetch_related(
+            Prefetch(
+                'tailored_resumes',
+                queryset=TailoredResume.objects.select_related('compared_analysis'),
+            )
+        ),
         pk=pk,
         resume__owner=request.user,
     )
@@ -269,4 +279,85 @@ def upload_docx_version(request, pk):
         return redirect('analyzer:tailor', pk=analysis.pk)
     return render(request, 'analyzer/tailor.html', {
         'analysis': analysis, 'needs_docx': True, 'docx_form': form,
+    })
+
+def _own_tailored(request, pk, *related):
+    return get_object_or_404(
+        TailoredResume.objects.select_related('analysis__resume', *related),
+        pk=pk,
+        analysis__resume__owner=request.user,
+    )
+
+
+@login_required
+def tailored_preview(request, pk):
+    tailored = _own_tailored(request, pk)
+    analysis = tailored.analysis
+    baseline = None
+    source = analysis.resume.editable_file
+    if source is not None:
+        try:
+            baseline = source.open('rb')
+        except Exception:
+            baseline = None
+    try:
+        with tailored.file.open('rb') as handle:
+            body = render_docx_html(handle, tailored.added_skills, baseline_file=baseline)
+    except PreviewError as exc:
+        messages.error(request, str(exc))
+        return redirect('analyzer:analysis', pk=analysis.pk)
+    except Exception:
+        logger.exception("Preview failed")
+        messages.error(request, "The preview could not be opened. You can still download the file.")
+        return redirect('analyzer:analysis', pk=analysis.pk)
+    finally:
+        if baseline is not None:
+            baseline.close()
+    return render(request, 'analyzer/tailored_preview.html', {
+        'tailored': tailored,
+        'analysis': analysis,
+        'body': mark_safe(body),  # safe: every piece of text is escaped in render_docx_html
+    })
+
+
+@login_required
+@require_POST
+def tailored_delete(request, pk):
+    tailored = _own_tailored(request, pk)
+    analysis_pk = tailored.analysis_id
+    tailored.file.delete(save=False)
+    tailored.delete()
+    messages.success(request, "Tailored resume deleted.")
+    return redirect('analyzer:analysis', pk=analysis_pk)
+
+
+@login_required
+@require_POST
+def tailored_compare_run(request, pk):
+    tailored = _own_tailored(request, pk)
+    try:
+        compare_tailored(tailored)
+    except CompareError as exc:
+        messages.error(request, str(exc))
+        return redirect('analyzer:analysis', pk=tailored.analysis_id)
+    return redirect('analyzer:tailored_compare', pk=tailored.pk)
+
+
+@login_required
+def tailored_compare(request, pk):
+    tailored = _own_tailored(request, pk, 'analysis__job', 'compared_analysis__resume')
+    after = tailored.compared_analysis
+    if after is None:
+        return redirect('analyzer:analysis', pk=tailored.analysis_id)
+    before = tailored.analysis
+    change = round(after.score - before.score)
+    job_skills = {s.lower() for s in before.job.skills}
+    return render(request, 'analyzer/tailored_compare.html', {
+        'tailored': tailored,
+        'before': before,
+        'after': after,
+        'change': change,
+        'points': abs(change),
+        'now_matched': sorted(set(after.matched_skills) - set(before.matched_skills)),
+        'not_counted': [s for s in tailored.added_skills if s.lower() not in job_skills],
     })

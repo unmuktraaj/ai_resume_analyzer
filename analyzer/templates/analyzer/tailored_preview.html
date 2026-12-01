@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Preview{% endblock %}
+
+{% block content %}
+<div class="page-head head-row">
+    <div>
+        <h1>Preview</h1>
+        <p class="muted">Tailored for {{ analysis.job }}. Added skills are highlighted.</p>
+    </div>
+    <div class="row-actions">
+        <a class="btn btn-sm" href="{% url 'analyzer:tailored_download' tailored.pk %}">Download Word file</a>
+        {% if tailored.compared_analysis %}
+            <a class="btn btn-outline btn-sm" href="{% url 'analyzer:tailored_compare' tailored.pk %}">See comparison</a>
+        {% else %}
+            <form class="inline-form" method="post" action="{% url 'analyzer:tailored_compare_run' tailored.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-outline btn-sm" type="submit">Compare score</button>
+            </form>
+        {% endif %}
+        <a class="btn btn-outline btn-sm" href="{% url 'analyzer:analysis' analysis.pk %}">Back</a>
+    </div>
+</div>
+
+<article class="rp-page" aria-label="Preview of your tailored resume">{{ body }}</article>
+
+<p class="muted" style="max-width:62ch;margin:20px auto 0;">This preview is an approximation. Some fonts, colours, shaded headers, columns and images may look different here. Open the Word file to see the exact layout.</p>
+{% endblock %}

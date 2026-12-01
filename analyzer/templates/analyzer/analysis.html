@@ -99,22 +99,41 @@
             <p>Add the missing skills you genuinely have to a copy of your resume. Your original stays untouched and the formatting is kept. If your resume is a PDF, you’ll be asked for a Word version first.</p>
             <a class="btn" href="{% url 'analyzer:tailor' analysis.pk %}">Tailor my resume</a>
         </div>
-        {% with copies=analysis.tailored_resumes.all %}
-            {% if copies %}
-            <ul class="downloads">
-                {% for t in copies %}
-                <li>
-                    <div class="dl-info">
-                        <p class="dl-title">Tailored resume</p>
-                        <p class="dl-meta">Created {{ t.created_at|date:"d M Y, H:i" }}</p>
-                        {% for skill in t.added_skills %}<span class="chip">{{ skill }}</span>{% endfor %}
-                    </div>
-                    <a class="btn btn-outline btn-sm" href="{% url 'analyzer:tailored_download' t.pk %}">Download Word file</a>
-                </li>
-                {% endfor %}
-            </ul>
-            {% endif %}
-        {% endwith %}
+            {% with copies=analysis.tailored_resumes.all %}
+                {% if copies %}
+                <ul class="downloads">
+                    {% for t in copies %}
+                    <li>
+                        <div class="dl-info">
+                            <p class="dl-title">Tailored resume</p>
+                            <p class="dl-meta">
+                                Created {{ t.created_at|date:"d M Y, H:i" }}
+                                {% if t.compared_analysis %}<br>Score: {{ analysis.score|floatformat:0 }}% before, {{ t.compared_analysis.score|floatformat:0 }}% after{% endif %}
+                            </p>
+                            {% for skill in t.added_skills %}<span class="chip">{{ skill }}</span>{% endfor %}
+                        </div>
+                        <div class="row-actions">
+                            <a class="btn btn-outline btn-sm" href="{% url 'analyzer:tailored_preview' t.pk %}">Preview</a>
+                            {% if t.compared_analysis %}
+                                <a class="btn btn-outline btn-sm" href="{% url 'analyzer:tailored_compare' t.pk %}">See comparison</a>
+                            {% else %}
+                                <form class="inline-form" method="post" action="{% url 'analyzer:tailored_compare_run' t.pk %}">
+                                    {% csrf_token %}
+                                    <button class="btn btn-outline btn-sm" type="submit">Compare score</button>
+                                </form>
+                            {% endif %}
+                            <a class="btn btn-outline btn-sm" href="{% url 'analyzer:tailored_download' t.pk %}">Download</a>
+                            <form class="inline-form" method="post" action="{% url 'analyzer:tailored_delete' t.pk %}"
+                                onsubmit="return confirm('Delete this tailored resume? The Word file will be removed.');">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+                            </form>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            {% endwith %}
     </section>
 
     <div class="actions">

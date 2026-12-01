@@ -88,6 +88,9 @@ class TailoredResume(models.Model):
     file = models.FileField(upload_to='tailored/')
     added_skills = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
+    compared_analysis = models.OneToOneField(
+    Analysis, null=True, blank=True, on_delete=models.SET_NULL, related_name='compared_from'
+    )
 
     class Meta:
         ordering = ['-created_at']

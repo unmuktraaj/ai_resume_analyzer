@@ -22,4 +22,8 @@ urlpatterns = [
     path('analysis/<int:pk>/tailor/', views.tailor, name='tailor'),
     path('analysis/<int:pk>/docx/', views.upload_docx_version, name='upload_docx'),
     path('tailored/<int:pk>/download/', views.tailored_download, name='tailored_download'),
+    path('tailored/<int:pk>/preview/', views.tailored_preview, name='tailored_preview'),
+    path('tailored/<int:pk>/delete/', views.tailored_delete, name='tailored_delete'),
+    path('tailored/<int:pk>/compare/run/', views.tailored_compare_run, name='tailored_compare_run'),
+    path('tailored/<int:pk>/compare/', views.tailored_compare, name='tailored_compare'),
 ]
