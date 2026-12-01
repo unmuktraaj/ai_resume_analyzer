@@ -11,7 +11,7 @@ from django.db.models import Prefetch
 from django.utils.safestring import mark_safe
 
 from .services.compare import CompareError, compare_tailored
-from .services.docx_preview import PreviewError, render_docx_html
+from .services.docx_preview import PreviewError, has_positioned_text, render_docx_html
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -303,6 +303,7 @@ def tailored_preview(request, pk):
     try:
         with tailored.file.open('rb') as handle:
             body = render_docx_html(handle, tailored.added_skills, baseline_file=baseline)
+            positioned = has_positioned_text(handle)
     except PreviewError as exc:
         messages.error(request, str(exc))
         return redirect('analyzer:analysis', pk=analysis.pk)
@@ -317,6 +318,7 @@ def tailored_preview(request, pk):
         'tailored': tailored,
         'analysis': analysis,
         'body': mark_safe(body),  # safe: every piece of text is escaped in render_docx_html
+        'positioned': positioned,
     })
 
 

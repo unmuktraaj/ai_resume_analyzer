@@ -5,7 +5,7 @@
 {% block content %}
 <div class="page-head head-row">
     <div>
-        <h1>Preview</h1>
+        <h1>Quick preview</h1>
         <p class="muted">Tailored for {{ analysis.job }}. Added skills are highlighted.</p>
     </div>
     <div class="row-actions">
@@ -22,7 +22,11 @@
     </div>
 </div>
 
+{% if positioned %}
+<p class="notice">This resume uses positioned text (frames or text boxes), which is common in templates and in files converted from PDF. The quick preview can’t place these, so dates or columns may look out of place here. Tailoring only adds text to your skills line, so your downloaded Word file keeps its original layout.</p>
+{% endif %}
+
 <article class="rp-page" aria-label="Preview of your tailored resume">{{ body }}</article>
 
-<p class="muted" style="max-width:62ch;margin:20px auto 0;">This preview is an approximation. Some fonts, colours, shaded headers, columns and images may look different here. Open the Word file to see the exact layout.</p>
+<p class="muted" style="max-width:62ch;margin:20px auto 0;">The quick preview shows what changed, with the added skills highlighted. It is an approximation: some fonts, colours, columns, shaded headers, images and positioned text may look different. Open the Word file to see the exact layout.</p>
 {% endblock %}

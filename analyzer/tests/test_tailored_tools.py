@@ -8,12 +8,13 @@ from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
 from analyzer.models import Analysis, JobDescription, Resume, TailoredResume
-from analyzer.services.docx_preview import PreviewError, render_docx_html
+from analyzer.services.docx_preview import PreviewError, has_positioned_text, render_docx_html
 
 from .test_tailor import build_docx
-
 
 def docx_bytes(paragraphs):
     d = docx.Document()
@@ -24,8 +25,49 @@ def docx_bytes(paragraphs):
     buf.seek(0)
     return buf
 
+def buf_of(document):
+    buf = io.BytesIO()
+    document.save(buf)
+    buf.seek(0)
+    return buf
+
 
 class PreviewRenderTests(SimpleTestCase):
+
+    def test_section_rule_is_rendered(self):
+        d = docx.Document()
+        p = d.add_paragraph("EDUCATION")
+        border, line = OxmlElement("w:pBdr"), OxmlElement("w:bottom")
+        line.set(qn("w:val"), "single")
+        line.set(qn("w:sz"), "12")
+        line.set(qn("w:color"), "A6A6A6")
+        border.append(line)
+        p._p.get_or_add_pPr().append(border)
+        self.assertIn("border-bottom:1.5pt solid #A6A6A6", render_docx_html(buf_of(d)))
+
+    def test_hostile_border_colour_is_not_injected(self):
+        d = docx.Document()
+        p = d.add_paragraph("x")
+        border, line = OxmlElement("w:pBdr"), OxmlElement("w:top")
+        line.set(qn("w:color"), "red;background:url(x)")
+        line.set(qn("w:sz"), "8")
+        border.append(line)
+        p._p.get_or_add_pPr().append(border)
+        out = render_docx_html(buf_of(d))
+        self.assertNotIn("url(", out)
+
+    def test_detects_positioned_text(self):
+        plain = docx.Document()
+        plain.add_paragraph("hello")
+        self.assertFalse(has_positioned_text(buf_of(plain)))
+
+        framed = docx.Document()
+        p = framed.add_paragraph("June, 2019 - April, 2022")
+        frame = OxmlElement("w:framePr")
+        frame.set(qn("w:xAlign"), "right")
+        p._p.get_or_add_pPr().append(frame)
+        self.assertTrue(has_positioned_text(buf_of(framed)))
+
     def test_escapes_html(self):
         out = render_docx_html(docx_bytes(["<script>alert(1)</script>"]))
         self.assertNotIn("<script>", out)
@@ -162,3 +204,8 @@ class TailoredToolsTests(TestCase):
         response = self.client.get(reverse('analyzer:analysis', args=[self.analysis.pk]))
         for label in ("Preview", "Compare score", "Download", "Delete"):
             self.assertContains(response, label)
+
+    def test_preview_has_no_warning_for_plain_documents(self):
+        tailored = self.make_tailored()
+        response = self.client.get(self.url('tailored_preview', tailored))
+        self.assertNotContains(response, "uses positioned text")

@@ -116,8 +116,38 @@ def _is_bullet(paragraph) -> bool:
     return name.lower().startswith("list")
 
 
-def _render_paragraph(paragraph, pattern):
+BORDER_STYLES = {"single": "solid", "thick": "solid", "dotted": "dotted",
+                 "dashed": "dashed", "double": "double"}
+
+
+def _border_css(paragraph):
+    p_pr = paragraph._p.pPr
+    box = p_pr.find(qn("w:pBdr")) if p_pr is not None else None
+    if box is None:
+        return []
     css = []
+    for side in ("top", "bottom", "left", "right"):
+        el = box.find(qn(f"w:{side}"))
+        if el is None:
+            continue
+        val = (el.get(qn("w:val")) or "single").lower()
+        if val in ("nil", "none"):
+            continue
+        try:
+            width = max(0.25, min(6.0, int(el.get(qn("w:sz")) or 4) / 8))
+            space = max(0, min(24, int(el.get(qn("w:space")) or 0)))
+        except ValueError:
+            continue
+        color = el.get(qn("w:color")) or ""
+        color = f"#{color}" if HEX.match(color) else "#555555"
+        style = BORDER_STYLES.get(val, "solid")
+        css.append(f"border-{side}:{width:g}pt {style} {color}")
+        css.append(f"padding-{side}:{space}pt")
+    return css
+
+
+def _render_paragraph(paragraph, pattern):
+    css = _border_css(paragraph)
     align = paragraph.alignment
     if align is None:
         align = _from_style(paragraph.style, lambda s: s.paragraph_format.alignment)
@@ -131,9 +161,16 @@ def _render_paragraph(paragraph, pattern):
     indent = fmt.left_indent
     bullet = _is_bullet(paragraph)
     if indent is not None:
-        css.append(f"padding-left:{max(0.0, min(120.0, float(indent.pt))):g}pt")
+        css.append(f"margin-left:{max(0.0, min(120.0, float(indent.pt))):g}pt")
     elif bullet:
-        css.append("padding-left:1.4em")
+        css.append("margin-left:1.4em")
+    if fmt.right_indent is not None:
+        css.append(f"margin-right:{max(0.0, min(120.0, float(fmt.right_indent.pt))):g}pt")
+    if fmt.first_line_indent is not None:
+        css.append(f"text-indent:{max(-120.0, min(120.0, float(fmt.first_line_indent.pt))):g}pt")
+    spacing = fmt.line_spacing
+    if isinstance(spacing, float) and 0.8 <= spacing <= 3.0:
+        css.append(f"line-height:{spacing:g}")
 
     parts = []
     for item in paragraph.iter_inner_content():
@@ -170,6 +207,14 @@ def _open(file):
         return docx.Document(file)
     except Exception as exc:
         raise PreviewError("This file could not be opened as a Word document.") from exc
+
+
+def has_positioned_text(file) -> bool:
+    """True if the file uses floating frames or text boxes (common in templates and
+    files converted from PDF). The quick preview cannot place these."""
+    document = _open(file)
+    body = document.element.body
+    return bool(body.xpath(".//w:framePr") or body.xpath(".//w:txbxContent"))
 
 
 def render_docx_html(file, highlight_skills=(), baseline_file=None) -> str:
