@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Account{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Your account</h1>
+    <p class="muted">Signed in as {{ user.username }}{% if user.email %} ({{ user.email }}){% endif %}</p>
+</div>
+
+<div class="sheet">
+    <section>
+        <h2>Password</h2>
+        <p>Change the password you use to log in.</p>
+        <a class="btn btn-outline" href="{% url 'analyzer:password_change' %}">Change password</a>
+    </section>
+
+    <section>
+        <h2>Delete your data</h2>
+        <p>You have {{ resume_count }} resume{{ resume_count|pluralize }} and {{ analysis_count }} analys{{ analysis_count|pluralize:"is,es" }}.</p>
+        <p>Deleting your account permanently removes your login, every resume and Word file you uploaded, your tailored resumes, your analyses and your coach conversations. This cannot be undone. Text you already sent to Google’s Gemini AI is handled under Google’s terms, and we cannot remove it from there.</p>
+        <form method="post" action="{% url 'analyzer:account_delete' %}"
+              onsubmit="return confirm('Delete your account and all your data? This cannot be undone.');">
+            {% csrf_token %}
+            <div class="field">
+                <label for="confirm_username">Type your username ({{ user.username }}) to confirm</label>
+                <input type="text" id="confirm_username" name="confirm_username" autocomplete="off" required>
+            </div>
+            <button class="btn btn-danger" type="submit">Delete my account and data</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

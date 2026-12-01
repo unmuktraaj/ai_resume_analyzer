@@ -94,6 +94,12 @@
     </section>
 
     <section>
+        <h2>Ask Arthur</h2>
+        <p class="muted">Arthur is your AI resume coach. Ask how to word your projects, which missing skill to learn first, or how to prepare for this job. Arthur has read your resume and this job posting.</p>
+        <a class="btn" href="{% url 'analyzer:coach' analysis.pk %}">{% include "partials/arthur_icon.html" %}Ask Arthur</a>
+    </section>
+
+    <section>
         <h2>Tailor your resume</h2>
         <div class="panel-tailor">
             <p>Add the missing skills you genuinely have to a copy of your resume. Your original stays untouched and the formatting is kept. If your resume is a PDF, you’ll be asked for a Word version first.</p>

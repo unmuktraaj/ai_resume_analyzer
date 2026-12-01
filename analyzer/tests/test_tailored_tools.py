@@ -181,7 +181,7 @@ class TailoredToolsTests(TestCase):
         self.client.post(self.url('tailored_compare_run', tailored))
         response = self.client.get(self.url('tailored_compare', tailored))
         self.assertContains(response, "Before and after tailoring")
-        self.assertContains(response, "Original resume")
+        self.assertContains(response, "Starting resume")
 
     def test_compare_page_redirects_when_not_compared(self):
         tailored = self.make_tailored()
@@ -209,3 +209,12 @@ class TailoredToolsTests(TestCase):
         tailored = self.make_tailored()
         response = self.client.get(self.url('tailored_preview', tailored))
         self.assertNotContains(response, "uses positioned text")
+
+class DisplayNameTests(SimpleTestCase):
+    def test_collapses_repeated_prefix(self):
+        resume = Resume(file="resumes/2026/12/tailored_tailored_tailored_cv.docx")
+        self.assertEqual(resume.display_name, "tailored_cv.docx")
+
+    def test_plain_name_is_unchanged(self):
+        resume = Resume(file="resumes/2026/12/cv.docx")
+        self.assertEqual(resume.display_name, "cv.docx")

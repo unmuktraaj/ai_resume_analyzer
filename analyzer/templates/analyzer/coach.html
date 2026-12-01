@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Arthur, your AI resume coach{% endblock %}
+
+{% block content %}
+<div class="sheet">
+    <div class="page-head">
+        <h1>{% include "partials/arthur_icon.html" %}Arthur</h1>
+        <p class="muted">Your AI resume coach. Working on {{ analysis.job }}: {{ analysis.score|floatformat:0 }}% match with {{ analysis.resume.display_name }}</p>
+    </div>
+
+    {% if chat %}
+    <div class="chat" aria-live="polite">
+        {% for m in chat %}
+        <div class="msg {{ m.role }}"{% if forloop.last %} id="latest"{% endif %}>
+            <p class="msg-who">{% if m.role == "user" %}You{% else %}Arthur{% endif %}</p>
+            <div class="msg-text">{{ m.text|linebreaks }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+        <p>Arthur has read your resume and this job posting. Ask about wording, priorities or interviews.</p>
+    {% endif %}
+
+    <div class="starters">
+        {% for text in starters %}<button type="button" class="starter">{{ text }}</button>{% endfor %}
+    </div>
+
+    <form method="post" id="coachForm">
+        {% csrf_token %}
+        <div class="field">
+            <label for="{{ form.question.id_for_label }}">Your question</label>
+            {{ form.question.errors }}
+            {{ form.question }}
+        </div>
+        <div class="actions" style="margin-top:0;">
+            <button class="btn" type="submit" id="coachBtn"{% if left == 0 %} disabled{% endif %}>{% include "partials/arthur_icon.html" %}Ask Arthur</button>
+            <span class="muted" id="coachNote" hidden>Arthur is thinking... this can take up to a minute.</span>
+            <span class="muted">{{ left }} question{{ left|pluralize }} left today</span>
+        </div>
+    </form>
+
+    <p class="muted" style="margin-top:20px;">Arthur is an AI. He only knows what is in your resume and this job posting, and he can make mistakes. Use his wording only where it is true. Your messages are sent to Google’s Gemini AI.</p>
+
+    <div class="actions">
+        <a class="btn btn-outline" href="{% url 'analyzer:analysis' analysis.pk %}">Back to the result</a>
+        {% if chat %}
+        <form class="inline-form" method="post" action="{% url 'analyzer:coach_clear' analysis.pk %}"
+              onsubmit="return confirm('Delete this conversation?');">
+            {% csrf_token %}
+            <button class="btn btn-danger" type="submit">Clear conversation</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var box = document.getElementById('{{ form.question.id_for_label }}');
+    document.querySelectorAll('.starter').forEach(function (b) {
+        b.addEventListener('click', function () { box.value = b.textContent; box.focus(); });
+    });
+    document.getElementById('coachForm').addEventListener('submit', function () {
+        document.getElementById('coachBtn').disabled = true;
+        document.getElementById('coachNote').hidden = false;
+    });
+})();
+</script>
+{% endblock %}

@@ -1,5 +1,5 @@
 import logging
-
+import re
 logger = logging.getLogger(__name__)
 
 from pathlib import Path
@@ -14,7 +14,8 @@ from .services.compare import CompareError, compare_tailored
 from .services.docx_preview import PreviewError, has_positioned_text, render_docx_html
 
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
+from .services.account import delete_account
 from django.contrib.auth.decorators import login_required
 
 from django.conf import settings
@@ -28,7 +29,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .auth_forms import RegisterForm
-from .forms import DocxVersionForm, JobDescriptionForm, ResumeUploadForm, TailorForm
+
+from django.urls import reverse
+from .forms import CoachForm, DocxVersionForm, JobDescriptionForm, ResumeUploadForm, TailorForm
+from .services.coach import STARTERS, ask_coach, questions_left
+from .services.insights import build_insights
+
 from .models import Analysis, JobDescription, Resume, TailoredResume
 from .services.docx_tailor import TailorError, clean_skills, tailor_docx
 from .services.matcher import run_analysis
@@ -44,6 +50,7 @@ def register(request):
         if form.is_valid():
             user = form.save()
             login(request, user)
+            messages.success(request, "Welcome! Upload your resume to get started.")
             return redirect('analyzer:dashboard')
     else:
         form = RegisterForm()
@@ -64,10 +71,12 @@ def dashboard(request):
         analysis_count=Count('analyses')
     )
     recent = analyses.select_related('resume', 'job')[:5]
+    insights = build_insights(analyses.select_related('job')[:200])
     return render(request, 'analyzer/dashboard.html', {
         'stats': stats,
         'resumes': resumes,
         'recent': recent,
+        'insights': insights,
     })
 
 
@@ -238,7 +247,8 @@ def tailor(request, pk):
             except TailorError as exc:
                 messages.error(request, str(exc))
             else:
-                filename = f"tailored_{Path(source.name).name}"
+                base_name = re.sub(r'^(tailored_)+', '', Path(source.name).name)
+                filename = f"tailored_{base_name}"
                 tailored = TailoredResume(analysis=analysis, added_skills=added)
                 tailored.file.save(filename, ContentFile(output.getvalue()), save=True)
                 messages.success(request, "Your tailored resume is ready to download.")
@@ -363,3 +373,58 @@ def tailored_compare(request, pk):
         'now_matched': sorted(set(after.matched_skills) - set(before.matched_skills)),
         'not_counted': [s for s in tailored.added_skills if s.lower() not in job_skills],
     })
+
+@login_required
+def coach(request, pk):
+    analysis = get_object_or_404(
+        Analysis.objects.select_related('resume', 'job'),
+        pk=pk,
+        resume__owner=request.user,
+    )
+    if request.method == 'POST':
+        form = CoachForm(request.POST)
+        if form.is_valid():
+            try:
+                ask_coach(analysis, request.user, form.cleaned_data['question'])
+            except AIError as exc:
+                messages.error(request, str(exc))
+            else:
+                url = reverse('analyzer:coach', args=[analysis.pk])
+                return redirect(f"{url}#latest")
+    else:
+        form = CoachForm(initial={'question': STARTERS.get(request.GET.get('ask', ''), '')})
+    return render(request, 'analyzer/coach.html', {
+        'analysis': analysis,
+        'form': form,
+        'chat': analysis.coach_messages.all(),
+        'left': questions_left(request.user),
+        'starters': list(STARTERS.values()),
+    })
+
+@login_required
+@require_POST
+def coach_clear(request, pk):
+    analysis = get_object_or_404(Analysis, pk=pk, resume__owner=request.user)
+    analysis.coach_messages.all().delete()
+    messages.success(request, "Conversation cleared.")
+    return redirect('analyzer:coach', pk=analysis.pk)
+
+@login_required
+def account(request):
+    return render(request, 'analyzer/account.html', {
+        'resume_count': Resume.objects.filter(owner=request.user).count(),
+        'analysis_count': Analysis.objects.filter(resume__owner=request.user).count(),
+    })
+
+
+@login_required
+@require_POST
+def account_delete(request):
+    user = request.user
+    if request.POST.get('confirm_username', '').strip() != user.get_username():
+        messages.error(request, "Type your username exactly to confirm.")
+        return redirect('analyzer:account')
+    delete_account(user)
+    logout(request)
+    messages.success(request, "Your account and all its data were deleted.")
+    return redirect('analyzer:home')

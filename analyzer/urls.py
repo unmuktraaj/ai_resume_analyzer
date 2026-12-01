@@ -1,5 +1,5 @@
 from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import path, reverse_lazy
 
 from . import views
 
@@ -26,4 +26,15 @@ urlpatterns = [
     path('tailored/<int:pk>/delete/', views.tailored_delete, name='tailored_delete'),
     path('tailored/<int:pk>/compare/run/', views.tailored_compare_run, name='tailored_compare_run'),
     path('tailored/<int:pk>/compare/', views.tailored_compare, name='tailored_compare'),
+    path('analysis/<int:pk>/coach/', views.coach, name='coach'),
+    path('analysis/<int:pk>/coach/clear/', views.coach_clear, name='coach_clear'),
+    path('account/', views.account, name='account'),
+    path('account/delete/', views.account_delete, name='account_delete'),
+    path('account/password/', auth_views.PasswordChangeView.as_view(
+        template_name='registration/account_password_change.html',
+        success_url=reverse_lazy('analyzer:password_change_done'),
+    ), name='password_change'),
+    path('account/password/done/', auth_views.PasswordChangeDoneView.as_view(
+        template_name='registration/account_password_done.html',
+    ), name='password_change_done'),
 ]

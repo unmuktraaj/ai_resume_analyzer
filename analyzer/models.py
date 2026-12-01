@@ -1,3 +1,4 @@
+import re
 from django.conf import settings
 from django.db import models
 from pathlib import Path
@@ -42,7 +43,11 @@ class Resume(models.Model):
     
     @property
     def display_name(self):
-        return Path(self.file.name).name if self.file else ""
+        if not self.file:
+            return ""
+        name = Path(self.file.name).name
+        stripped = re.sub(r'^(tailored_)+', '', name)
+        return f"tailored_{stripped}" if stripped != name else name
 
 
 class JobDescription(models.Model):
@@ -97,3 +102,20 @@ class TailoredResume(models.Model):
 
     def __str__(self):
         return f"Tailored resume for analysis #{self.analysis_id}"
+
+
+class CoachMessage(models.Model):
+    class Role(models.TextChoices):
+        USER = 'user', 'You'
+        COACH = 'coach', 'Coach'
+
+    analysis = models.ForeignKey(Analysis, on_delete=models.CASCADE, related_name='coach_messages')
+    role = models.CharField(max_length=5, choices=Role.choices)
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+
+    def __str__(self):
+        return f"{self.role}: {self.text[:40]}"

@@ -85,3 +85,11 @@ class DocxVersionForm(forms.Form):
                     "Upload the Word version of the same resume."
                 )
         return f
+
+class CoachForm(forms.Form):
+    question = forms.CharField(
+        max_length=1000,
+        label="Your question",
+        widget=forms.Textarea(attrs={'rows': 3, 'placeholder': 'Ask about this resume or job...'}),
+        error_messages={'required': "Type a question first."},
+    )

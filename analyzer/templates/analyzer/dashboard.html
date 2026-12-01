@@ -15,6 +15,42 @@
     <div class="stat-box"><strong>{{ stats.best|default_if_none:0|floatformat:0 }}%</strong><span class="muted">Best score</span></div>
 </div>
 
+{% if insights %}
+<div class="sheet next-steps" style="margin-bottom:24px;">
+    <h2 style="margin-top:0;">Next steps</h2>
+    <ul>
+        <li>
+            <strong>Best match so far:</strong> {{ insights.best.job }} at {{ insights.best.score|floatformat:0 }}%.
+            <a class="btn btn-outline btn-sm" href="{% url 'analyzer:analysis' insights.best.pk %}">Open result</a>
+        </li>
+        {% if insights.weakest %}
+        <li>
+            <strong>Lowest match:</strong> {{ insights.weakest.job }} at {{ insights.weakest.score|floatformat:0 }}%.
+            <a class="btn btn-outline btn-sm" href="{% url 'analyzer:analysis' insights.weakest.pk %}">Open result</a>
+        </li>
+        {% endif %}
+        {% if insights.skills %}
+        <li>
+            <strong>Skills to work on.</strong> These keep showing up as missing:
+            <ul class="gap-list">
+                {% for s in insights.skills %}
+                <li><span class="chip missing">{{ s.name }}</span> <span class="muted">missing from {{ s.jobs }} of {{ insights.job_count }} jobs</span></li>
+                {% endfor %}
+            </ul>
+        </li>
+        {% elif insights.focus.skills %}
+        <li>
+            <strong>Still missing for {{ insights.focus.analysis.job }}:</strong>
+            {% for skill in insights.focus.skills %}<span class="chip missing">{{ skill }}</span>{% endfor %}
+        </li>
+        {% else %}
+        <li><strong>Nothing is missing</strong> for {{ insights.focus.analysis.job }}. Your resume shows every skill we found in that posting.</li>
+        {% endif %}
+    </ul>
+    <a class="btn" href="{% url 'analyzer:coach' insights.latest.pk %}?ask=learn_first">{% include "partials/arthur_icon.html" %}Ask Arthur which skill to learn first</a>
+</div>
+{% endif %}
+
 <div class="sheet">
     <div class="head-row">
         <h2 style="margin:0;">Your resumes</h2>
