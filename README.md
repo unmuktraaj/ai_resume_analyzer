@@ -29,7 +29,7 @@ HTML, CSS, JavaScript (Chart.js), Python, Django 5.2, PostgreSQL, pdfplumber, py
 ## How the score works
 
 - **Skill match (80%)**: the share of the job's required skills that the resume contains. Skills are detected using a curated dictionary in `analyzer/services/skills_data.py`.
-- **Text similarity (20%)**: TF-IDF with cosine similarity between the resume text and the job description.
+- **Text similarity (20%)**:  TF-IDF with cosine similarity between the resume text and the job description.
 
 `overall = 0.8 * skill_match + 0.2 * text_similarity`
 
